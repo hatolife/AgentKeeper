@@ -47,3 +47,11 @@ jobs:
             --mount "type=bind,source=$RUNNER_TEMP/ak-codex/codex,target=/opt/agentkeeper/tools/codex,readonly" \
             --mount "type=bind,source=$GITHUB_WORKSPACE/deploy/check-codex-cli.sh,target=/check.sh,readonly" \
             ak-codex-test sh /check.sh /opt/agentkeeper/tools/codex sandbox
+      - name: Probe native sandbox on the unprivileged runner
+        if: always()
+        run: |
+          test -x "$RUNNER_TEMP/ak-codex/codex"
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends bubblewrap
+          export AK_CODEX_TEST_ROOT="$RUNNER_TEMP"
+          sh deploy/check-codex-cli.sh "$RUNNER_TEMP/ak-codex/codex" sandbox

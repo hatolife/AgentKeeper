@@ -52,6 +52,12 @@ SH
 cat >"$AK_TOOLS_DIR/codex" <<'SH'
 #!/bin/sh
 set -eu
+# fake CLIは起動前プローブに対して期待する状態を再現する。実隔離は別CIで検証する。
+case " $* " in
+*' sandbox linux '*)
+	case "$*" in *'sandbox_mode="workspace-write"'*) printf worker > marker;; esac
+	exit 0;;
+esac
 cat >/dev/null
 case " $* " in
 *' --sandbox read-only '*)

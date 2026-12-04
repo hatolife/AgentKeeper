@@ -67,7 +67,11 @@ func run(ctx context.Context,role,driver,provider,model,root,home,command,socket
 	if within(root,home)||within(home,root)||within(root,command){return errors.New("agent files must be outside workspace")}
 	var transport agent.Transport
 	switch driver{
-	case "codex":if provider!="openai"{return errors.New("codex requires openai provider")};transport=codex.Client{Command:command,Home:home,Model:model}
+	case "codex":
+		if provider!="openai"{return errors.New("codex requires openai provider")}
+		client:=codex.Client{Command:command,Home:home,Model:model}
+		if err:=client.CheckSandbox(ctx,agent.Role(role));err!=nil{return err}
+		transport=client
 	case "command":transport=agent.Command{Executable:command,Home:home,Provider:provider,Model:model}
 	default:return errors.New("invalid driver")
 	}

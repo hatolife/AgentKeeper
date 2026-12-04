@@ -6,7 +6,7 @@ codex=$1
 mode=${2:-cli}
 test "$("$codex" --version)" = "codex-cli 0.172.0"
 export CODEX_HOME="$(mktemp -d "$HOME/codex-test.XXXXXX")"
-workspace="$(mktemp -d /work/trees/test.XXXXXX)"
+workspace="$(mktemp -d "${AK_CODEX_TEST_ROOT:-/work/trees}/test.XXXXXX")"
 trap 'rm -rf "$CODEX_HOME" "$workspace"' EXIT
 cd "$workspace"
 git init -q
@@ -23,7 +23,6 @@ fi
 
 # サンドボックスの起動失敗と書込み拒否を混同しないよう、内部で完了マーカーを出す。
 # /tmpはworkspace-writeで書込み可能になり得るため、テスト対象を作業領域に限定する。
-"$codex" sandbox linux --help
 "$codex" -c 'sandbox_mode="workspace-write"' sandbox linux -- sh -eu -c 'printf worker > worker-marker; test "$(cat worker-marker)" = worker; printf "%s\n" WORKER_SANDBOX_PASS'
 test "$(cat worker-marker)" = worker
 "$codex" -c 'sandbox_mode="read-only"' sandbox linux -- sh -eu -c 'test "$(cat worker-marker)" = worker; if (printf bad > supervisor-marker) 2>/dev/null; then exit 42; fi; printf "%s\n" SUPERVISOR_SANDBOX_PASS'
