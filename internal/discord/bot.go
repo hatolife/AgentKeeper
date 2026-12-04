@@ -193,15 +193,11 @@ func(b *Bot) Poll(ctx context.Context,c *control.Controller)error{
 			if s.DiscordScope!=scope || snowflake(m.ID)<=snowflake(s.DiscordCursor){return fmt.Errorf("stale Discord command")}
 			var applyErr error
 			reply,interrupt,applyErr=control.ApplyState(s,command,time.Now())
-			if applyErr!=nil{return applyErr}
+			if applyErr!=nil{reply="Command rejected.";interrupt=false}
 			s.DiscordCursor=m.ID
 			return nil
 		})
-		if err!=nil{
-			if err:=saveCursor(c.Store,scope,m.ID);err!=nil{return err}
-			reply="Command rejected."
-			interrupt=false
-		}
+		if err!=nil{return err}
 		if interrupt{c.Interrupt()}
 		if err:=b.Send(ctx,reply,false);err!=nil{return err}
 	}

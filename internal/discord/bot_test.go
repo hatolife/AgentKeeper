@@ -106,3 +106,37 @@ func TestCommandScope(t *testing.T){
 	m.ChannelID="9"
 	if _,ok:=s.Command(m);ok{t.Fatal("wrong channel accepted")}
 }
+
+func TestPollNetworkFailure(t *testing.T){
+	s:=settings()
+	phase:=0
+	server:=httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){
+		switch{
+		case r.URL.Path=="/users/@me":fmt.Fprint(w,`{"id":"3","bot":true}`)
+		case r.URL.Path=="/channels/2":fmt.Fprint(w,`{"id":"2","guild_id":"1"}`)
+		case r.Method=="POST":fmt.Fprint(w,"{}")
+		case phase==0:_ = json.NewEncoder(w).Encode([]Message{message("10","4","old")})
+		case phase==1:w.WriteHeader(503)
+		default:_ = json.NewEncoder(w).Encode([]Message{message("13","4","<@3> instruct task continue"),message("12","4","<@3> invalid"),message("11","4","<@3> pause")})
+		}
+	}))
+	defer server.Close()
+	b,err:=New(s,"test")
+	if err!=nil{t.Fatal(err)}
+	b.base,b.client=server.URL,server.Client()
+	store,err:=state.Open(t.TempDir())
+	if err!=nil{t.Fatal(err)}
+	defer store.Close()
+	if err:=store.Update(func(st *state.State)error{return st.Add(state.Task{ID:"task",Title:"task",Acceptance:"test"},time.Now())});err!=nil{t.Fatal(err)}
+	c:=&control.Controller{Store:store}
+	if err:=b.Poll(context.Background(),c);err!=nil{t.Fatal(err)}
+	phase=1
+	if err:=b.Poll(context.Background(),c);err==nil{t.Fatal("network failure accepted")}
+	st,err:=store.Snapshot()
+	if err!=nil || st.DiscordCursor!="10" || st.Paused{t.Fatal("network failure changed state")}
+	phase=2
+	b.notBefore=time.Time{}
+	if err:=b.Poll(context.Background(),c);err!=nil{t.Fatal(err)}
+	st,err=store.Snapshot()
+	if err!=nil || !st.Paused || st.DiscordCursor!="13" || st.Tasks["task"].Instruction!="continue"{t.Fatalf("command recovery failed: %+v",st)}
+}
