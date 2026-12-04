@@ -221,8 +221,36 @@ printf '%s\n' 'PASS: controller crash recovery preserves completed task and expl
 # 同じunitで実Codexを起動する。認証なし、推論なし、Controller停止中。
 systemctl stop agentkeeper-native-controller agentkeeper-native-worker agentkeeper-native-supervisor
 install -m 0755 "$realcodex" "$opt/tools/codex"
+# 実推論なしで、実Codexのコマンドsandbox内から利用できる操作を確認する。
+as_controller git -C "$root/project/repo" worktree add -q -b fixture-sandbox "$root/project/trees/fixture-sandbox" HEAD
+cat >"$opt/tools/sandbox-capability-probe" <<'SH'
+#!/bin/sh
+set -eu
+root=/var/lib/agentkeeper-native
+cd "$root/project/trees/fixture-sandbox"
+export CODEX_HOME="$HOME"
+codex="$root/install/tools/codex"
+# 設定を緩めず、実CLIが許可する操作と制約を診断する。
+if "$codex" -c 'sandbox_mode="workspace-write"' sandbox -- /bin/sh -eu -c 'printf fixture > probe; git add probe; git -c user.name=fixture -c user.email=fixture@example.invalid commit -m sandbox-probe'; then
+	echo 'CAPABILITY: native Codex sandbox Git commit PASS'
+else
+	echo 'CAPABILITY: native Codex sandbox Git commit DENIED'
+fi
+if "$codex" -c 'sandbox_mode="workspace-write"' sandbox -- /bin/sh -eu -c 'printf "%s\n" "{\"method\":\"execute\",\"id\":\"sandbox-hil\",\"device\":\"fixture\",\"action\":\"test\"}" | /var/lib/agentkeeper-native/install/bin/hardware-agent -mode call'; then
+	echo 'CAPABILITY: native Codex sandbox HIL socket PASS'
+else
+	echo 'CAPABILITY: native Codex sandbox HIL socket DENIED'
+fi
+SH
+chmod 0755 "$opt/tools/sandbox-capability-probe"
+cat >/etc/systemd/system/agentkeeper-native-worker.service.d/probe.conf <<EOF
+[Service]
+ExecStartPre=$opt/tools/sandbox-capability-probe
+EOF
+systemctl daemon-reload
 systemctl start agentkeeper-native-worker agentkeeper-native-supervisor
 wait_sockets
 systemctl is-active --quiet agentkeeper-native-worker
 systemctl is-active --quiet agentkeeper-native-supervisor
+journalctl -u agentkeeper-native-worker --no-pager | grep 'CAPABILITY: native Codex sandbox'
 printf '%s\n' 'PASS: real Codex startup in installed native systemd services (no inference).'
