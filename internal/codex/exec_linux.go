@@ -120,6 +120,7 @@ func readEvents(r io.Reader, req Request) (Result, error) {
 		var ev event
 		if err := json.Unmarshal(scanner.Bytes(), &ev); err != nil { return result, fmt.Errorf("invalid codex event: %w", err) }
 		if ev.Type == "" { return result, fmt.Errorf("missing codex event type") }
+		if completed { return result,fmt.Errorf("unexpected event after completed turn") }
 		if req.OnActivity != nil { req.OnActivity(ev.Type) }
 		switch ev.Type {
 		case "thread.started":

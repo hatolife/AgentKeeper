@@ -79,8 +79,12 @@ func (c Command) Run(ctx context.Context, req Request) (Result,error) {
 	if err != nil { return Result{},err }
 	if err := cmd.Start(); err != nil { return Result{},fmt.Errorf("%w: %v",engine.ErrNotStarted,err) }
 	result,parseErr := readCommandEvents(pipe,req)
-	if parseErr != nil { cancel() }
+	if parseErr != nil && !errors.Is(parseErr,engine.ErrNotStarted) { cancel() }
 	waitErr := cmd.Wait()
+	if errors.Is(parseErr,engine.ErrNotStarted) {
+		if ctx.Err()!=nil||waitErr!=nil {return result,fmt.Errorf("unconfirmed not_started termination")}
+		return result,parseErr
+	}
 	if parseErr != nil { return result,parseErr }
 	if ctx.Err() != nil { return result,ctx.Err() }
 	if waitErr != nil { return result,fmt.Errorf("agent process: %w",waitErr) }
@@ -101,14 +105,14 @@ func readCommandEvents(r io.Reader, req Request) (Result,error) {
 	result := Result{SessionID:req.SessionID}
 	scanner := bufio.NewScanner(r)
 	scanner.Buffer(make([]byte,4096),4<<20)
-	seenSession,done,seenActivity := false,false,false
+	seenSession,done,seenActivity,notStarted := false,false,false,false
 	for scanner.Scan() {
 		var ev commandEvent
-		if err := json.Unmarshal(scanner.Bytes(),&ev); err != nil || done { return result,fmt.Errorf("invalid agent event stream") }
+		if err := json.Unmarshal(scanner.Bytes(),&ev); err != nil || done || notStarted { return result,fmt.Errorf("invalid agent event stream") }
 		switch ev.Type {
 		case "not_started":
 			if seenSession || seenActivity { return result,fmt.Errorf("not_started after agent activity") }
-			return result,fmt.Errorf("%w: external agent unavailable",engine.ErrNotStarted)
+			notStarted = true
 		case "session":
 			if seenSession || !validSessionID(ev.SessionID) || (result.SessionID != "" && result.SessionID != ev.SessionID) { return result,fmt.Errorf("unexpected agent session") }
 			result.SessionID = ev.SessionID
@@ -126,6 +130,7 @@ func readCommandEvents(r io.Reader, req Request) (Result,error) {
 		}
 	}
 	if err := scanner.Err(); err != nil { return result,err }
+	if notStarted {return result,fmt.Errorf("%w: external agent unavailable",engine.ErrNotStarted)}
 	if !done { return result,fmt.Errorf("agent did not return a final result") }
 	return result,nil
 }

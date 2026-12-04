@@ -31,7 +31,11 @@ func (a Adapter) Run(ctx context.Context, task state.Task) (engine.WorkerResult,
 	r, err := a.invoke(ctx, task, Worker, prompt, workerSchema)
 	if err != nil { return engine.WorkerResult{},err }
 	var result engine.WorkerResult
-	if err := decode(r.Message,&result); err != nil { return result,err }
+	if err := decodeRequired(r.Message,&result,"outcome","report","recommendation","progress"); err != nil { return result,err }
+	switch result.Outcome {
+	case engine.Continue,engine.DecisionRequired,engine.ReportedComplete,engine.Blocked,engine.HumanRequired,engine.Retry:
+	default: return result,fmt.Errorf("invalid worker outcome")
+	}
 	if strings.TrimSpace(result.Report) == "" { return result,fmt.Errorf("empty worker report") }
 	result.SessionID = r.SessionID
 	return result,nil
@@ -43,7 +47,7 @@ func (a Adapter) Review(ctx context.Context, task state.Task) (engine.Decision,e
 	r, err := a.invoke(ctx,task,Supervisor,prompt,supervisorSchema)
 	if err != nil { return engine.Decision{},err }
 	var decision engine.Decision
-	if err := decode(r.Message,&decision); err != nil { return decision,err }
+	if err := decodeRequired(r.Message,&decision,"action","instruction","reason"); err != nil { return decision,err }
 	decision.SessionID = r.SessionID
 	return decision,nil
 }
@@ -89,20 +93,50 @@ func (a Adapter) invoke(ctx context.Context, task state.Task, role Role, prompt,
 	}
 	data, err := json.Marshal(task)
 	if err != nil { return Result{},err }
-	return a.Transport.Run(ctx,Request{
+	observed := session
+	result,err := a.Transport.Run(ctx,Request{
 		Role:role, Workspace:dir, SessionID:session, Prompt:prompt+"\nセッションを新規開始する場合も、目標・完了条件・直近の報告・引き継ぎ指示と作業ツリーの実際の差分から残作業を復元してください。\nTASK_JSON:\n"+string(data), Schema:[]byte(schema),
 		OnSession:func(id string) error {
-			return a.Store.Update(func(st *state.State) error {
+			if !validSessionID(id) || (observed!="" && observed!=id) { return fmt.Errorf("unexpected session identity") }
+			err := a.Store.Update(func(st *state.State) error {
 				t,ok := st.Tasks[task.ID]
 				if !ok || t.OperationID != task.OperationID || t.OperationID == "" { return state.ErrStaleOperation }
+				current := t.WorkerSession
+				if role == Supervisor { current = t.SupervisorSession }
+				if current!="" && current!=id { return fmt.Errorf("persisted session identity changed") }
 				if role == Worker { t.WorkerSession = id } else { t.SupervisorSession = id }
 				t.UpdatedAt = time.Now()
 				st.Tasks[task.ID] = t
 				return nil
 			})
+			if err==nil { observed=id }
+			return err
 		},
 		OnActivity:func(kind string){ if a.OnActivity != nil { a.OnActivity(task.ID,role,kind) } },
 	})
+	if err!=nil { return result,err }
+	if !validSessionID(result.SessionID) || result.SessionID!=observed { return Result{},fmt.Errorf("unconfirmed final session identity") }
+	return result,nil
+}
+
+// decodeRequiredは必須フィールドの欠落・null・重複・未知キーを拒否する。
+func decodeRequired(text string,target any,required ...string) error {
+	d:=json.NewDecoder(strings.NewReader(text))
+	token,err:=d.Token()
+	if err!=nil||token!=json.Delim('{'){return fmt.Errorf("agent result must be an object")}
+	allowed:=make(map[string]bool,len(required))
+	for _,key:=range required{allowed[key]=true}
+	for d.More(){
+		key,err:=d.Token();if err!=nil{return err}
+		name,ok:=key.(string);if !ok||!allowed[name]{return fmt.Errorf("unexpected or duplicate agent result field")}
+		delete(allowed,name)
+		var value json.RawMessage
+		if err:=d.Decode(&value);err!=nil{return err}
+		if string(value)=="null"{return fmt.Errorf("null agent result field")}
+	}
+	if len(allowed)!=0{return fmt.Errorf("missing required agent result field")}
+	if token,err:=d.Token();err!=nil||token!=json.Delim('}'){return fmt.Errorf("invalid agent result object")}
+	return decode(text,target)
 }
 
 func decode(text string, target any) error {
