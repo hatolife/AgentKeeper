@@ -123,6 +123,7 @@ JSON
 chown root:ak-native-controller "$etc/task.json"
 chmod 0640 "$etc/task.json"
 # systemdそのものとインストールされたunitを検証する。
+stat -c "%a %U:%G %n" / /opt "$opt" "$opt/tools" "$opt/tools/codex"
 sh "$repo/deploy/preflight-native.sh"
 mkdir /etc/systemd/system/agentkeeper-native-controller.service.d
 cat >/etc/systemd/system/agentkeeper-native-controller.service.d/fixture.conf <<EOF

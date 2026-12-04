@@ -55,7 +55,7 @@ for role in ("worker", "supervisor"):
     for parent in [command.resolve(), *command.resolve().parents]:
         st = parent.stat()
         if st.st_uid != 0 or st.st_mode & 0o022:
-            sys.exit("FAIL: agent executable and parents must be root-managed")
+            sys.exit("FAIL: agent executable and parents must be root-managed: " + str(parent) + " uid=" + str(st.st_uid) + " mode=" + oct(stat.S_IMODE(st.st_mode)))
 PY
 systemd-analyze verify /etc/systemd/system/agentkeeper-native-*.service
 printf '%s\n' 'PASS: native configuration and ownership preflight. Start services separately to verify sandbox.'

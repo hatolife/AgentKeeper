@@ -27,8 +27,14 @@ func TestSocket(t *testing.T){
 	path:=filepath.Join(dir,"control.sock")
 	go func(){done<-serve(ctx,path,s)}()
 	defer func(){cancel();if err:=<-done;err!=nil{t.Error(err)}}()
-	deadline:=time.Now().Add(time.Second)
-	for { if _,err:=os.Stat(path);err==nil{break};if time.Now().After(deadline){t.Fatal("socket unavailable")};time.Sleep(time.Millisecond) }
+	// ソケットファイルの出現ではなく、接続可能になった時点を起動完了とする。
+	deadline:=time.Now().Add(3*time.Second)
+	for {
+		c,err:=net.DialTimeout("unix",path,100*time.Millisecond)
+		if err==nil{c.Close();break}
+		if time.Now().After(deadline){t.Fatalf("socket unavailable: %v",err)}
+		time.Sleep(time.Millisecond)
+	}
 	digest:=fmt.Sprintf("%x",sha256.Sum256([]byte("firmware")))
 	for _,tc:=range []struct{raw string; valid bool}{
 		{`{"method":"execute","id":"abc","device":"board","action":"test"}`,true},
