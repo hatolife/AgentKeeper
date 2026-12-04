@@ -67,7 +67,7 @@ func git(ctx context.Context,dir string,args ...string)(string,error){
 	all:=append([]string{"-c","core.hooksPath=/dev/null","-c","core.fsmonitor=false"},args...)
 	cmd := exec.CommandContext(ctx,"git",all...)
 	cmd.Dir = dir
-	cmd.Env = []string{"GIT_CONFIG_NOSYSTEM=1","GIT_CONFIG_GLOBAL=/dev/null","GIT_TERMINAL_PROMPT=0","LC_ALL=C"}
+	cmd.Env = []string{"GIT_NO_REPLACE_OBJECTS=1","GIT_CONFIG_NOSYSTEM=1","GIT_CONFIG_GLOBAL=/dev/null","GIT_TERMINAL_PROMPT=0","LC_ALL=C"}
 	for _,key:=range []string{"PATH","HOME","SSL_CERT_FILE","SSL_CERT_DIR"}{if value,ok:=os.LookupEnv(key);ok{cmd.Env=append(cmd.Env,key+"="+value)}}
 	out,err := cmd.Output()
 	if err != nil { return "",fmt.Errorf("git %s: %w",args[0],err) }

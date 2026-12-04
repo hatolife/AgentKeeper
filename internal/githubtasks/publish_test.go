@@ -111,3 +111,26 @@ func TestCleanRevisionDisablesFSMonitor(t *testing.T){
 	if _,err:=CleanRevision(ctx,dir,id);err!=nil{t.Fatal(err)}
 	if _,err:=os.Stat(marker);!os.IsNotExist(err){t.Fatal("fsmonitor executed by controller")}
 }
+
+
+func TestCleanRevisionRejectsHiddenIndexChanges(t *testing.T){
+	if _,err:=exec.LookPath("git");err!=nil{t.Skip("git unavailable")}
+	ctx:=context.Background()
+	dir:=t.TempDir()
+	id:="hidden"
+	if _,err:=gitOutput(ctx,dir,nil,"init","-b",Branch(id));err!=nil{t.Fatal(err)}
+	path:=filepath.Join(dir,"tracked")
+	if err:=os.WriteFile(path,[]byte("committed"),0600);err!=nil{t.Fatal(err)}
+	for _,args:=range [][]string{{"add","tracked"},{"-c","user.name=Test","-c","user.email=test@example.invalid","commit","-m","initial"}}{
+		if _,err:=gitOutput(ctx,dir,nil,args...);err!=nil{t.Fatal(err)}
+	}
+	if _,err:=CleanRevision(ctx,dir,id);err!=nil{t.Fatal(err)}
+	for _,flag:=range []string{"assume-unchanged","skip-worktree"}{
+		if _,err:=gitOutput(ctx,dir,nil,"update-index","--"+flag,"tracked");err!=nil{t.Fatal(err)}
+		if err:=os.WriteFile(path,[]byte("modified"),0600);err!=nil{t.Fatal(err)}
+		if _,err:=CleanRevision(ctx,dir,id);err==nil{t.Fatalf("hidden change accepted: %s",flag)}
+		if _,err:=gitOutput(ctx,dir,nil,"update-index","--no-"+flag,"tracked");err!=nil{t.Fatal(err)}
+		if err:=os.WriteFile(path,[]byte("committed"),0600);err!=nil{t.Fatal(err)}
+	}
+	if _,err:=CleanRevision(ctx,dir,id);err!=nil{t.Fatal(err)}
+}

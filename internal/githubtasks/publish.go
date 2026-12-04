@@ -33,7 +33,13 @@ func CleanRevision(ctx context.Context,dir,id string)(string,error){
 	if !filepath.IsAbs(dir){return "",fmt.Errorf("absolute workspace required")}
 	branch,err:=gitOutput(ctx,dir,nil,"symbolic-ref","--short","HEAD")
 	if err!=nil || branch!=Branch(id){return "",fmt.Errorf("unexpected task branch")}
-	status,err:=gitOutput(ctx,dir,nil,"status","--porcelain=v1","--untracked-files=all")
+	// indexフラグで変更を隠した状態を検証済みとして扱わない。
+	index,err:=gitOutput(ctx,dir,nil,"ls-files","-v","-z")
+	if err!=nil{return "",err}
+	for _,entry:=range strings.Split(index,"\x00"){
+		if entry!="" && (len(entry)<2 || entry[0]!='H' || entry[1]!=' '){return "",fmt.Errorf("unsupported or hidden index entry")}
+	}
+	status,err:=gitOutput(ctx,dir,nil,"status","--porcelain=v1","--untracked-files=all","--ignore-submodules=none")
 	if err!=nil || status!=""{return "",fmt.Errorf("task worktree must be clean")}
 	sha,err:=gitOutput(ctx,dir,nil,"rev-parse","HEAD")
 	if err!=nil || !commitPattern.MatchString(sha){return "",fmt.Errorf("invalid task commit")}
@@ -135,7 +141,7 @@ func gitOutput(ctx context.Context,dir string,extra []string,args ...string)(str
 	all:=append([]string{"-c","core.hooksPath=/dev/null","-c","core.fsmonitor=false"},args...)
 	cmd:=exec.CommandContext(ctx,"git",all...)
 	cmd.Dir=dir
-	cmd.Env=[]string{"GIT_CONFIG_NOSYSTEM=1","GIT_CONFIG_GLOBAL=/dev/null","GIT_TERMINAL_PROMPT=0","LC_ALL=C"}
+	cmd.Env=[]string{"GIT_NO_REPLACE_OBJECTS=1","GIT_CONFIG_NOSYSTEM=1","GIT_CONFIG_GLOBAL=/dev/null","GIT_TERMINAL_PROMPT=0","LC_ALL=C"}
 	for _,key:=range []string{"PATH","HOME","SSL_CERT_FILE","SSL_CERT_DIR"}{if value,ok:=os.LookupEnv(key);ok{cmd.Env=append(cmd.Env,key+"="+value)}}
 	cmd.Env=append(cmd.Env,extra...)
 	out,err:=cmd.Output()
