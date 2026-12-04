@@ -18,7 +18,7 @@ AgentKeeperの継続制御、レビュー、状態機械、実機操作は特定
 
 ## 設定と引き継ぎ
 `configs/agents.example.json` は設定形式の例であり、OpenCodeブリッジは #14 で実装する。既存設定で worker_agent/supervisor_agent を省略すると従来のCodex設定を使用する。各プロファイルのドライバー、実行ファイル、保存領域、提供元、モデルの組を識別子として記録する。異なるプロファイルは既存セッションを再開できない。旧状態の未識別セッションは従来設定のCodexに限り引き継ぐ。
-外部コマンドは絶対パス、明示的なprovider/model、専用HOME、管理者によるOS隔離の事前設定（isolation_configured）を必要とする。フラグ自体は隔離を実施しないため、実運用時は隔離を検証する。設定例のコマンドは未提供。プロファイルの変更はサービス停止後、必要なタスクごとに以下のように明示する。
+外部コマンドは絶対パス、明示的なprovider/model、専用HOME、管理者によるOS隔離の事前設定（isolation_configured）を必要とする。フラグ自体は隔離を実施しないため、実運用時は隔離を検証する。OpenCodeブリッジの実装と利用手順は [OPENCODE.md](OPENCODE.md) を参照。プロファイルの変更はサービス停止後、必要なタスクごとに以下のように明示する。
 
 ~~~sh
 agentkeeper -config config.local.json -mode handoff -task-id example-1 -role worker -instruction '新しいエージェントへの情報送信を許可。直近の報告とGit差分から継続。'
@@ -34,3 +34,5 @@ stdin は1行のJSONオブジェクト (version, role, workspace, session_id, pr
 {"type":"result","message":{"outcome":"continue","report":"残作業の説明","recommendation":"次の操作","progress":true}}
 ~~~
 Supervisorのmessageは action/instruction/reason。sessionイベントは一度だけ、resultより先に出す。再開時は要求のIDと一致させる。結果不正・異常終了・タイムアウトは成功とみなさない。外部コマンドは管理者の設定で起動し、秘密情報の継承は限定する。
+
+起動前の接続失敗等について、信頼済みブリッジは最初のイベントとして `{"type":"not_started"}` を返せる。処理を開始していないことが確実な場合に限定する。セッションや活動イベント後には許可しない。結果不明を安全な再試行に変換しないこと。

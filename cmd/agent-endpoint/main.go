@@ -19,6 +19,7 @@ import (
 
 	"github.com/hatolife/AgentKeeper/internal/agent"
 	"github.com/hatolife/AgentKeeper/internal/codex"
+	"github.com/hatolife/AgentKeeper/internal/engine"
 )
 
 type request struct {
@@ -112,7 +113,17 @@ func (e endpoint) handle(parent context.Context,c net.Conn){
 	go func(){_,_ = reader.ReadByte();cancel()}()
 	enc:=json.NewEncoder(c)
 	emit:=func(value any)error{_ = c.SetWriteDeadline(time.Now().Add(10*time.Second));err:=enc.Encode(value);if err!=nil{cancel()};return err}
-	result,err:=e.transport.Run(ctx,agent.Request{Role:r.Role,Workspace:workspace,SessionID:r.SessionID,Prompt:r.Prompt,Schema:r.Schema,OnSession:func(id string)error{return emit(map[string]string{"type":"session","session_id":id})},OnActivity:func(_ string){_ = emit(map[string]string{"type":"activity","activity":"agent"})}})
+	var session string
+	activity:=false
+	onSession:=func(id string)error{
+		if id==""||(r.SessionID!=""&&r.SessionID!=id)||(session!=""&&session!=id){return errors.New("agent session mismatch")}
+		if session==id{return nil}
+		session=id
+		return emit(map[string]string{"type":"session","session_id":id})
+	}
+	result,err:=e.transport.Run(ctx,agent.Request{Role:r.Role,Workspace:workspace,SessionID:r.SessionID,Prompt:r.Prompt,Schema:r.Schema,OnSession:onSession,OnActivity:func(_ string){activity=true;_ = emit(map[string]string{"type":"activity","activity":"agent"})}})
+	if errors.Is(err,engine.ErrNotStarted)&&session==""&&!activity{reject();return}
 	if err!=nil||ctx.Err()!=nil||!json.Valid([]byte(result.Message)){return}
+	if err:=onSession(result.SessionID);err!=nil{return}
 	_ = emit(map[string]any{"type":"result","message":json.RawMessage(result.Message)})
 }
