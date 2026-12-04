@@ -1,0 +1,21 @@
+# OpenCode接続（#14）
+
+## 構築・設定
+- 対象CLIはOpenCode V2系。実運用前にバージョンを固定し、run --format json、--session、--model、--agentの対応を確認する。
+- go build -o /opt/agentkeeper/bin/opencode-bridge ./cmd/opencode-bridge
+- AgentKeeperのworker_agentまたはsupervisor_agentをdriver: commandとし、commandに上記絶対パス、homeに役割専用の絶対パス、providerとmodelに許可済みの実際のIDを設定する。
+- OpenCode本体は作業リポジトリの外に置き、管理者が固定したPATHから起動する。
+- 各役割専用HOMEでOpenCodeの認証とグローバル設定を準備する。agentkeeper-worker / agentkeeper-supervisor という名前のprimary agentを定義し、Supervisorは読み取り専用、Workerは許可した作業領域のみ操作可能とする。
+- OpenCodeの権限設定だけに依存せず、役割別のOS・コンテナ隔離でファイルアクセス、実機アクセス、認証情報、ネットワークを制限する。isolation_configuredは管理者による設定済みの申告であり、隔離機能そのものではない。
+- 設定の参考: https://opencode.ai/docs/cli/commands/ 、https://opencode.ai/docs/permissions/ 。CLI版による設定構文の差は実機で確認する。
+- ブリッジはプロジェクト設定、Claude Code設定の取り込み、自動更新を無効にする環境変数を指定する。対象バージョンで実際に効くことを受入試験で確認する。--auto等の自動権限承認は使用しない。
+
+## 継続・引き継ぎ
+OpenCodeのsessionIDをAgentKeeper側で記録し、次のターンに--sessionで渡す。異なるプロバイダやモデルには既存のセッションIDを渡さず、共通の引き継ぎ情報とworktreeから新規開始する。セッション履歴を含む専用HOMEは永続化する。
+途中のツール実行後に最終結果がない、JSONが不正、セッションIDが変化、エラーイベントまたはCLI終了失敗の場合、成功結果を返さない。最終step_finishが欠落しても、最後のtextが役割に対応した完全なJSONで終了コードが0の場合は許容する。
+
+## 費用・データ
+無料モデルや無料枠は永続とは限らない。GLM-5.4は固定・無料前提にしない。利用者が提供元・モデル・データ送信条件と費用を明示確認し、課金が必要なモデルへの自動切替を禁止する。プロバイダの認証情報は専用HOME内に保管し、コミットしない。親のGitHubトークン等は子に渡さない。
+
+## 試験
+模擬CLIで起動引数、stdin、環境変数、セッション再開、終了失敗、イベント不整合、途中のツール実行、Worker/Supervisor結果の区別を確認済み。実サービスの接続・課金・権限・隔離は未検証。#11で実際のOpenCode版を固定して確認する。
