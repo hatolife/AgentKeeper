@@ -43,7 +43,6 @@ Keep agents working.
 | [品質強化](https://github.com/hatolife/AgentKeeper/issues/16) | M4 | 信頼性・セキュリティ回帰 | 0010 |
 | [実Codex互換性](https://github.com/hatolife/AgentKeeper/issues/17) | M4 | Linuxサンドボックス互換性・native代替 | 0004, 0009 |
 | [固定操作](https://github.com/hatolife/AgentKeeper/issues/18) | M4 | Worker限定Git/HIL操作 | 0008, 0015, 0017 |
-
 | [Codexパッケージ配置](https://github.com/hatolife/AgentKeeper/issues/20) | M5 | 同梱ランタイムを保持するnative導入・回帰 | 0017, 0011 |
 | [委任・Discord診断](https://github.com/hatolife/AgentKeeper/issues/21) | M5 | Supervisorの委任と安全な詳細通知 | 0005, 0007, 0011 |
 
