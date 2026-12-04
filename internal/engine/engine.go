@@ -94,6 +94,8 @@ func (e *Engine) Step(ctx context.Context) (bool, error) {
 	if err != nil { return false, err }
 	if e.OnStart != nil { e.OnStart(task) }
 	if e.OnFinish != nil { defer e.OnFinish(task) }
+	// 操作確保後に停止指示が到着した場合は、外部処理を開始しない。
+	if err:=ctx.Err();err!=nil{return true,e.failed(task,errors.Join(ErrNotStarted,err),task.Status==state.Running)}
 	if task.Status == state.Reviewing { return true, e.review(ctx, task) }
 	return true, e.run(ctx, task)
 }
@@ -143,6 +145,7 @@ func (e *Engine) run(ctx context.Context, task state.Task) error {
 func (e *Engine) review(ctx context.Context, task state.Task) error {
 	d, err := e.Supervisor.Review(ctx, task)
 	if err != nil { return e.failed(task, err, false) }
+	if err:=ctx.Err();err!=nil{return e.failed(task,err,false)}
 	if d.Action != Proceed && d.Action != Accept && d.Action != Defer && d.Action != AskHuman { return e.failed(task, fmt.Errorf("invalid supervisor action"), false) }
 	if strings.TrimSpace(d.Reason) == "" || (d.Action == Proceed && strings.TrimSpace(d.Instruction) == "") { return e.failed(task, fmt.Errorf("supervisor decision missing reason or instruction"), false) }
 	reconciled := task.UncertainOperation == ""
@@ -154,6 +157,7 @@ func (e *Engine) review(ctx context.Context, task state.Task) error {
 	}
 	verified := false
 	if d.Action == Accept {
+		if err:=ctx.Err();err!=nil{return e.failed(task,err,false)}
 		verified, checkDetail, err = e.Checks.Verify(ctx, task)
 		if err != nil { return e.failed(task, err, false) }
 	}

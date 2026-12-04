@@ -100,3 +100,45 @@ func TestRetryBackoffAndFalseCompletion(t *testing.T){
 	st,err:=e.Store.Snapshot()
 	if err!=nil || st.Tasks["a"].Instruction=="" || !st.Tasks["a"].RetryAt.After(now){t.Fatal("verification failure not actionable")}
 }
+
+
+// TestCancellationBeforeExternalOperationはclaim直後の停止で外部処理を開始しないことを確認する。
+func TestCancellationBeforeExternalOperation(t *testing.T){
+	ctx,cancel:=context.WithCancel(context.Background())
+	defer cancel()
+	calls:=0
+	e:=makeEngine(t,workerFunc(func(context.Context,state.Task)(WorkerResult,error){
+		calls++
+		return WorkerResult{Outcome:ReportedComplete},nil
+	}),supervisorFunc(func(context.Context,state.Task)(Decision,error){
+		calls++
+		return Decision{Action:Accept,Reason:"proof"},nil
+	}),checks{verify:true})
+	e.OnStart=func(state.Task){cancel()}
+	worked,err:=e.Step(ctx)
+	if !worked||err!=nil||calls!=0{t.Fatalf("stop before call: %v %v %d",worked,err,calls)}
+	st,err:=e.Store.Snapshot()
+	if err!=nil||st.Tasks["a"].Status!=state.Retrying||st.Tasks["a"].UncertainOperation!=""{t.Fatalf("unexpected state after stop: %+v %v",st.Tasks["a"],err)}
+}
+
+type cancelChecks struct{calls *int}
+func(c cancelChecks) Verify(context.Context,state.Task)(bool,string,error){*c.calls++;return true,"verified",nil}
+func(c cancelChecks) Reconcile(context.Context,state.Task)(bool,string,error){*c.calls++;return true,"reconciled",nil}
+
+// TestCancellationBeforeVerificationはSupervisor応答と検証開始の間の停止を確認する。
+func TestCancellationBeforeVerification(t *testing.T){
+	ctx,cancel:=context.WithCancel(context.Background())
+	defer cancel()
+	e:=makeEngine(t,workerFunc(func(context.Context,state.Task)(WorkerResult,error){
+		return WorkerResult{Outcome:ReportedComplete,Report:"done"},nil
+	}),supervisorFunc(func(context.Context,state.Task)(Decision,error){
+		cancel()
+		return Decision{Action:Accept,Reason:"proof"},nil
+	}),checks{verify:true})
+	calls:=0
+	e.Checks=cancelChecks{calls:&calls}
+	step(t,e)
+	worked,err:=e.Step(ctx)
+	if !worked||err!=nil||calls!=0{t.Fatalf("verification after stop: %v %v %d",worked,err,calls)}
+	taskStatus(t,e,"a",state.Review)
+}
