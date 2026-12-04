@@ -9,7 +9,8 @@
 - [x] 実OpenCode CLI 2.4.3の非対話・再開・構造化結果・独立Supervisor（外部通信なしの固定応答API）。
 - [x] 新規専用領域の準備、既存領域拒否、preflightとDockerの連携。
 - [x] 実Codex 0.172.0のCLI起動・非対話引数（推論なし）。
-- [ ] 実Codex native sandboxでWorker書込み・Supervisor書込み拒否（#17、既定CI Dockerでは名前空間拒否）。
+- [x] 実Codex native sandboxでWorker書込み・Supervisor書込み拒否、両endpoint起動（非特権Ubuntuホスト、推論なし）。
+- [ ] 実運用配置でのCodex native sandbox・役割別隔離（#17、既定CI Dockerでは名前空間拒否）。
 - [x] FWのハッシュ・サイズ・固定操作・ID照合・受け渡し（fake、実機なし）。
 
 試験証跡: [TEST_RESULTS.md](TEST_RESULTS.md)。

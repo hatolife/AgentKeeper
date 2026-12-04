@@ -97,3 +97,9 @@ main 77c57e3、CI https://github.com/hatolife/AgentKeeper/actions/runs/472572262
 - 233a507: Codex endpoint起動時の認証不要の隔離検査と失敗時起動拒否、fake回帰、非特権ホストでの追加診断を実装。CI https://github.com/hatolife/AgentKeeper/actions/runs/47258243301 と https://github.com/hatolife/AgentKeeper/actions/runs/47258243329 は結果確認待ち。安全境界の変更なし。#17で継続。
 
 - 45698f2: Codex 0.172.0のplatform-neutral sandbox構文へ修正。実Docker内は名前空間拒否でFAIL、非特権Linux runnerではWorker書込み・Supervisor書込み禁止の両方がPASS。Go/fake Docker回帰PASS。https://github.com/hatolife/AgentKeeper/actions/runs/47258469362 と https://github.com/hatolife/AgentKeeper/actions/runs/47258469345 。ネイティブendpointの起動確認を追加する。
+
+- 8d6d238: 実Codexで非特権ホスト上のWorker/Supervisor endpoint起動、失敗時ソケット非公開を確認（推論なし）: PASS。既定Docker内のみ名前空間制約でFAIL。https://github.com/hatolife/AgentKeeper/actions/runs/47258738471/job/144792602776 。一般CI https://github.com/hatolife/AgentKeeper/actions/runs/47258738492 PASS。対象ホストでの安全な配置は#17で継続。
+
+## 2026-12-04: #16 信頼済み検証コマンドのパス照合
+
+main 26cf6f3、workspaceと実行ファイルの指定パス・シンボリックリンク解決後の両方を照合し、作業領域配下への参照を拒否。Verify/Reconcile/Progressの5ケース回帰と全Go/fake Docker試験がPASS（https://github.com/hatolife/AgentKeeper/actions/runs/47258878008）。管理者が信頼済み実行ファイルと親ディレクトリを変更不能に保つ必要は引き続きある。#16の他の品質項目は未完了。
