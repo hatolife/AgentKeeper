@@ -54,3 +54,5 @@ GitHub ActionsのUbuntu runnerで実Docker Composeによるfakeスモーク試�
 Codex 0.172.0 の実CLI引数試験は成功。Ubuntu CI上の既定Docker制限ではbubblewrapによる名前空間作成が拒否された（[試験結果](https://github.com/hatolife/AgentKeeper/actions/runs/47257847251)）。bubblewrapは基本イメージに追加済み。agent-endpointのCodexドライバーは起動時に認証不要の固定コマンドを実行して、Workerの書込み・Supervisorの書込み拒否を役割ごとに検査する。検査失敗時は起動せず、Controller側は接続前失敗として扱う。OpenCode等のcommandドライバーの設定には影響しない。
 
 実環境のCodex運用開始前に、管理者はホストのカーネル・コンテナランタイム・名前空間制約を確認する。特権化、seccomp/AppArmor全解除、サンドボックス無効化は自動で行わない。非特権ホスト上でのnative隔離も候補として認証不要の診断を実施するが、別構成への変更・安全境界の変更は別途評価する。実サンドボックス試験が通らなければ本番Codexタスクを開始しない。
+
+2026-12-04: 同一CLIは非特権Ubuntuホストのnative sandboxで両役割の書込み制約に成功した。既定Docker内では依然として名前空間拒否。ホストでの単体検証は本番の役割別OS隔離を保証しない。専用ホスト側endpointの運用構成への変更は、隔離境界を別途確認してから選択する。現在の既定Composeの安全設定は維持する。

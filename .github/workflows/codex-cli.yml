@@ -5,6 +5,8 @@ on:
     paths:
       - 'internal/codex/**'
       - 'deploy/check-codex-cli.sh'
+      - 'deploy/check-codex-endpoint.sh'
+      - 'cmd/agent-endpoint/**'
       - '.github/workflows/codex-cli.yml'
       - 'Dockerfile'
       - 'compose.yaml'
@@ -12,6 +14,8 @@ on:
     paths:
       - 'internal/codex/**'
       - 'deploy/check-codex-cli.sh'
+      - 'deploy/check-codex-endpoint.sh'
+      - 'cmd/agent-endpoint/**'
       - '.github/workflows/codex-cli.yml'
       - 'Dockerfile'
       - 'compose.yaml'
@@ -55,3 +59,14 @@ jobs:
           sudo apt-get install -y --no-install-recommends bubblewrap
           export AK_CODEX_TEST_ROOT="$RUNNER_TEMP"
           sh deploy/check-codex-cli.sh "$RUNNER_TEMP/ak-codex/codex" sandbox
+      - uses: actions/setup-go@v5
+        if: always()
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Probe real endpoint on the unprivileged runner
+        if: always()
+        run: |
+          go build -o "$RUNNER_TEMP/agent-endpoint" ./cmd/agent-endpoint
+          export AK_CODEX_TEST_ROOT="$RUNNER_TEMP"
+          sh deploy/check-codex-endpoint.sh "$RUNNER_TEMP/agent-endpoint" "$RUNNER_TEMP/ak-codex/codex"

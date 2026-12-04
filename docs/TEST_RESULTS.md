@@ -95,3 +95,5 @@ main 77c57e3、CI https://github.com/hatolife/AgentKeeper/actions/runs/472572262
 - 90f5286: 実Codex 0.172.0のexec/resume引数はPASS。native sandboxはbubblewrap不足でFAIL。https://github.com/hatolife/AgentKeeper/actions/runs/47257611598
 - 276dc21: bubblewrap追加、実配置に近いHOME/作業ルートで再試験。引数PASS、native sandbox FAIL（bwrap: No permissions to create new namespace）。Go/fake Docker回帰PASS。https://github.com/hatolife/AgentKeeper/actions/runs/47257847251
 - 233a507: Codex endpoint起動時の認証不要の隔離検査と失敗時起動拒否、fake回帰、非特権ホストでの追加診断を実装。CI https://github.com/hatolife/AgentKeeper/actions/runs/47258243301 と https://github.com/hatolife/AgentKeeper/actions/runs/47258243329 は結果確認待ち。安全境界の変更なし。#17で継続。
+
+- 45698f2: Codex 0.172.0のplatform-neutral sandbox構文へ修正。実Docker内は名前空間拒否でFAIL、非特権Linux runnerではWorker書込み・Supervisor書込み禁止の両方がPASS。Go/fake Docker回帰PASS。https://github.com/hatolife/AgentKeeper/actions/runs/47258469362 と https://github.com/hatolife/AgentKeeper/actions/runs/47258469345 。ネイティブendpointの起動確認を追加する。
