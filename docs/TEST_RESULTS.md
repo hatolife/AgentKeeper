@@ -32,7 +32,7 @@ GitHub連携で取得したソースをローカルLinux amd64環境で展開し
 
 | 試験 | 結果 |
 |---|---|
-| go test -count=1 ./...（全15パッケージ、うち1パッケージは試験なし） | PASS |
+| go test -count=1 ./...（全16パッケージ、うち1パッケージは試験なし） | PASS |
 | go vet ./... | PASS |
 | go test -count=1 -race ./... | PASS |
 | go build ./cmd/...（5コマンド） | PASS |
