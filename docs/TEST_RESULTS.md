@@ -103,3 +103,11 @@ main 77c57e3、CI https://github.com/hatolife/AgentKeeper/actions/runs/472572262
 ## 2026-12-04: #16 信頼済み検証コマンドのパス照合
 
 main 26cf6f3、workspaceと実行ファイルの指定パス・シンボリックリンク解決後の両方を照合し、作業領域配下への参照を拒否。Verify/Reconcile/Progressの5ケース回帰と全Go/fake Docker試験がPASS（https://github.com/hatolife/AgentKeeper/actions/runs/47258878008）。管理者が信頼済み実行ファイルと親ディレクトリを変更不能に保つ必要は引き続きある。#16の他の品質項目は未完了。
+
+## 2026-12-04: #16 異常入力・模擬連続処理・カバレッジ
+
+main 71282ca、CI https://github.com/hatolife/AgentKeeper/actions/runs/47259337002 のtest/docker-smoke両ジョブPASS。
+- 全体statement coverage 61.4%、engine 75.9%、state 59.7%、codex 82.0%、agent 67.7%。網羅性の保証ではない。
+- Codexイベントと汎用agentイベントのfuzz試験は各5秒指定、実ログの実行回数291598件・154880件（合計446478件）、両方PASS。
+- 64タスク・Worker128ターン・Supervisor64ターン、16タスクごとに状態を再オープンする模擬連続処理PASS。処理時間約582ms、試験内GC後heap 184664→217248 bytes、終了時goroutine 2。短時間fake試験の測定値でありプロセスRSS、長期リーク、実モデル性能を保証しない。
+- 24時間以上の実運用受入、実サービス認証、対象ホスト、実機は別途未完了。
