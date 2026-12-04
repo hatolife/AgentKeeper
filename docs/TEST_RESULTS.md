@@ -56,3 +56,16 @@ Linux amd64の単体Controller、1秒ポーリング、5秒監視閾値、未登
 - GitHub自動公開は明示有効化時のみ。独立検証済みコミットとIssueの一致を確認。自動マージなし。
 
 実Docker起動・再作成・systemd、実Codex/OpenCode/GitHub/Discord/外部監視、KeyCore試験機、長期稼働・実機停止安全性は未検証。#9/#11/#12/#14で受入を継続する。
+
+## 2026-12-04: #9 分離プロセス統合試験
+
+対象: main 4a958c9。全Goソースとgo.modのblob SHAを照合したLinux amd64 / Go 1.23.2環境で、go test -count=1 ./..., go vet ./..., go test -race -count=1 ./..., go build ./... および5コマンドのCGO_ENABLED=0ビルドを実施しPASS。
+
+実際のController、agent-proxy、Worker/Supervisor用agent-endpointを非root UID 65534で起動し、fake Codex・一時Gitリポジトリ・独立検証コマンドを用いて次を確認した。
+
+- 初回Workerターン終了後にWorkerセッションIDを保存。
+- 一時停止を永続化し、両endpointプロセスを停止・再起動。
+- 一時停止中に作業を進めず、再開後に同一WorkerセッションIDを引き継いで次のターンを実行。
+- Supervisorの別セッションで独立検証を経て完了。元リポジトリの作業ツリーは変更されていない。
+
+結果: PASS。これは実行ファイル間の通信・再起動を検証したものであり、Dockerコンテナの再作成・実CLI認証・実機操作の成功を意味しない。Docker環境での再現手順は deploy/smoke-compose.sh。Docker未導入のため同スクリプトの実起動試験は未実施。

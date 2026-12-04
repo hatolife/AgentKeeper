@@ -83,7 +83,19 @@ compose build controller
 compose up -d --no-build worker supervisor
 wait_sockets() {
 	i=0
-	while [ ! -S "$AK_DATA_DIR/sockets/worker/control.sock" ] || [ ! -S "$AK_DATA_DIR/sockets/supervisor/control.sock" ]; do
+	# 再作成前のソケットが残っていても、実際に接続できるまで待つ。
+	while ! python3 - "$AK_DATA_DIR/sockets" <<'PY'
+import socket, sys
+from pathlib import Path
+for role in ("worker", "supervisor"):
+    try:
+        with socket.socket(socket.AF_UNIX) as s:
+            s.settimeout(0.5)
+            s.connect(str(Path(sys.argv[1]) / role / "control.sock"))
+    except OSError:
+        sys.exit(1)
+PY
+	do
 		i=$((i+1)); [ "$i" -lt 30 ] || return 1; sleep 1
 	done
 }
