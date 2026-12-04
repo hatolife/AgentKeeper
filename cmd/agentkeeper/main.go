@@ -15,7 +15,6 @@ import (
 	"time"
 
 	"github.com/hatolife/AgentKeeper/internal/checks"
-	"github.com/hatolife/AgentKeeper/internal/agent"
 	"github.com/hatolife/AgentKeeper/internal/config"
 	"github.com/hatolife/AgentKeeper/internal/engine"
 	"github.com/hatolife/AgentKeeper/internal/state"
