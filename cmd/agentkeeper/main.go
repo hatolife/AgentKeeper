@@ -169,9 +169,9 @@ func serve(ctx context.Context,cfg config.Config,store *state.Store,o options)er
 	worker.RequireWorkspaceHandoff = cfg.WorktreeRoot != ""
 	supervisor.RequireWorkspaceHandoff = cfg.WorktreeRoot != ""
 	verification := checks.Commands{Workspace:workspace,VerifyCommand:o.verifyCommand,ReconcileCommand:o.reconcileCommand,ProgressCommand:o.progressCommand}
-	e := engine.Engine{Store:store,Worker:worker,Supervisor:supervisor,Checks:verification,MaxAttempts:cfg.MaxAttempts}
+	e := engine.Engine{Store:store,Worker:worker,Supervisor:supervisor,Checks:publicationChecks{Commands:verification,store:store},MaxAttempts:cfg.MaxAttempts}
 	var eligible map[string]bool
-	var nextPoll time.Time
+	var nextPoll,nextPublish time.Time
 	e.Eligible=func(t state.Task)bool{return t.SourceIssue==0 || eligible[t.ID]}
 	for {
 		if source!=nil && !time.Now().Before(nextPoll){
@@ -180,6 +180,10 @@ func serve(ctx context.Context,cfg config.Config,store *state.Store,o options)er
 			cancel()
 			if err!=nil{eligible=nil;log.Printf("GitHub sync unavailable: %v",err)}
 			nextPoll=time.Now().Add(time.Duration(cfg.PollSeconds)*time.Second)
+		}
+		if source!=nil && !time.Now().Before(nextPublish){
+			if err:=publishPending(ctx,store,source,eligible);err!=nil{return err}
+			nextPublish=time.Now().Add(time.Minute)
 		}
 		worked,err := e.Step(ctx)
 		if errors.Is(err,context.Canceled) && ctx.Err() != nil { return nil }

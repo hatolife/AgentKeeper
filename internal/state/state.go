@@ -49,6 +49,8 @@ type Task struct {
 	SourceRepository string `json:"source_repository,omitempty"`
 	SourceIssue int `json:"source_issue,omitempty"`
 	SourceRevision string `json:"source_revision,omitempty"`
+	VerifiedCommit string `json:"verified_commit,omitempty"`
+	PublishedPR int `json:"published_pr,omitempty"`
 	LastReport string `json:"last_report,omitempty"`
 	LastError string `json:"last_error,omitempty"`
 	ReviewReason string `json:"review_reason,omitempty"`

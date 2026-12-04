@@ -1,0 +1,13 @@
+{
+	"state_dir": "/var/lib/agentkeeper/state",
+	"worktree_root": "/var/lib/agentkeeper/worktrees",
+	"base_ref": "refs/remotes/origin/main",
+	"github": {
+		"repository": "owner/repository",
+		"label": "agentkeeper-ready",
+		"trusted_authors": ["owner"],
+		"token_file": "/run/secrets/github-token",
+		"publish": false,
+		"base_branch": "main"
+	}
+}

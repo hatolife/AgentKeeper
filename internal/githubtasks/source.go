@@ -24,11 +24,14 @@ type Settings struct {
 	Label string `json:"label"`
 	TrustedAuthors []string `json:"trusted_authors"`
 	TokenFile string `json:"token_file"`
+	Publish bool `json:"publish,omitempty"`
+	BaseBranch string `json:"base_branch,omitempty"`
 }
 
 func (s Settings) Validate() error {
 	if !repositoryPattern.MatchString(s.Repository) || strings.HasSuffix(s.Repository,"/.") || strings.HasSuffix(s.Repository,"/..") || strings.TrimSpace(s.Label) == "" || len(s.TrustedAuthors) == 0 { return fmt.Errorf("GitHub requires repository, label and trusted authors") }
 	for _, author := range s.TrustedAuthors { if strings.TrimSpace(author) == "" { return fmt.Errorf("empty trusted author") } }
+	if s.Publish && !validBranch(s.BaseBranch){return fmt.Errorf("publication requires an explicit base branch")}
 	return nil
 }
 
