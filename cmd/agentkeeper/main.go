@@ -17,6 +17,7 @@ import (
 	"github.com/hatolife/AgentKeeper/internal/checks"
 	"github.com/hatolife/AgentKeeper/internal/config"
 	"github.com/hatolife/AgentKeeper/internal/engine"
+	"github.com/hatolife/AgentKeeper/internal/githubtasks"
 	"github.com/hatolife/AgentKeeper/internal/state"
 	"github.com/hatolife/AgentKeeper/internal/worktree"
 )
@@ -151,6 +152,11 @@ func serve(ctx context.Context,cfg config.Config,store *state.Store,o options)er
 			if pathWithin(root,path) { return fmt.Errorf("trusted command must be outside workspaces") }
 		}
 	}
+	var source *githubtasks.Source
+	if cfg.GitHub != nil {
+		source,err=githubSource(ctx,*cfg.GitHub,dir,roots)
+		if err!=nil{return err}
+	}
 	worker,workerHome,err := makeAdapter(cfg,cfg.WorkerAgent,o.codexHome,dir,store,workspace,roots[1:]...)
 	if err != nil { return err }
 	supervisor,supervisorHome,err := makeAdapter(cfg,cfg.SupervisorAgent,o.codexHome,dir,store,workspace,roots[1:]...)
@@ -164,7 +170,17 @@ func serve(ctx context.Context,cfg config.Config,store *state.Store,o options)er
 	supervisor.RequireWorkspaceHandoff = cfg.WorktreeRoot != ""
 	verification := checks.Commands{Workspace:workspace,VerifyCommand:o.verifyCommand,ReconcileCommand:o.reconcileCommand,ProgressCommand:o.progressCommand}
 	e := engine.Engine{Store:store,Worker:worker,Supervisor:supervisor,Checks:verification,MaxAttempts:cfg.MaxAttempts}
+	var eligible map[string]bool
+	var nextPoll time.Time
+	e.Eligible=func(t state.Task)bool{return t.SourceIssue==0 || eligible[t.ID]}
 	for {
+		if source!=nil && !time.Now().Before(nextPoll){
+			pollCtx,cancel:=context.WithTimeout(ctx,30*time.Second)
+			eligible,err=source.Sync(pollCtx,store,time.Now())
+			cancel()
+			if err!=nil{eligible=nil;log.Printf("GitHub sync unavailable: %v",err)}
+			nextPoll=time.Now().Add(time.Duration(cfg.PollSeconds)*time.Second)
+		}
 		worked,err := e.Step(ctx)
 		if errors.Is(err,context.Canceled) && ctx.Err() != nil { return nil }
 		if err != nil { return err }

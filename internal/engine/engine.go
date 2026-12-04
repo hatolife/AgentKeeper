@@ -64,6 +64,7 @@ type Engine struct {
 	Supervisor Supervisor
 	Checks Checks
 	MaxAttempts int
+	Eligible func(state.Task)bool
 	Now func() time.Time
 }
 
@@ -84,7 +85,7 @@ func (e *Engine) Step(ctx context.Context) (bool, error) {
 	var task state.Task
 	err := e.Store.Update(func(st *state.State) error {
 		var err error
-		task, err = st.Claim(e.now())
+		task, err = st.ClaimWhere(e.now(),e.Eligible)
 		return err
 	})
 	if errors.Is(err, state.ErrNoWork) || errors.Is(err, state.ErrPaused) { return false, nil }

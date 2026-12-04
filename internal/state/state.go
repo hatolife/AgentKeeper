@@ -46,6 +46,9 @@ type Task struct {
 	SessionHistory []SessionRecord `json:"session_history,omitempty"`
 	HandoffNote string `json:"handoff_note,omitempty"`
 	Workspace string `json:"workspace,omitempty"`
+	SourceRepository string `json:"source_repository,omitempty"`
+	SourceIssue int `json:"source_issue,omitempty"`
+	SourceRevision string `json:"source_revision,omitempty"`
 	LastReport string `json:"last_report,omitempty"`
 	LastError string `json:"last_error,omitempty"`
 	ReviewReason string `json:"review_reason,omitempty"`
@@ -104,10 +107,16 @@ func (s *State) Add(task Task, now time.Time) error {
 
 // Claimは依存関係が完了した実行可能なタスクを一件だけ確保する。
 func (s *State) Claim(now time.Time) (Task, error) {
+	return s.ClaimWhere(now,nil)
+}
+
+// ClaimWhereは外部で実行許可を確認したタスクに限定する。
+func (s *State) ClaimWhere(now time.Time, allowed func(Task)bool) (Task,error) {
 	if s.Paused { return Task{}, ErrPaused }
 	ids := make([]string, 0, len(s.Tasks))
 	for id, task := range s.Tasks {
 		if task.Status == Running || task.Status == Reviewing { return Task{}, ErrNoWork }
+		if allowed != nil && !allowed(task) { continue }
 		if task.Status == Blocked && task.RetryAt.IsZero() { continue }
 		if task.Status != Queued && task.Status != Review && task.Status != Retrying && task.Status != Reconcile && task.Status != Blocked { continue }
 		if task.RetryAt.After(now) { continue }
