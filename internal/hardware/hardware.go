@@ -2,6 +2,7 @@ package hardware
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -20,6 +21,7 @@ type Command struct {
 	Executable string `json:"executable"`
 	Args []string `json:"args"`
 	TimeoutSeconds int `json:"timeout_seconds"`
+	MaxArtifactBytes int `json:"max_artifact_bytes,omitempty"`
 }
 type Config struct {
 	Devices map[string]map[string]Command `json:"devices"`
@@ -28,6 +30,7 @@ type Request struct {
 	ID string `json:"id"`
 	Device string `json:"device"`
 	Action string `json:"action"`
+	ArtifactSHA256 string `json:"artifact_sha256,omitempty"`
 }
 type Record struct {
 	Request Request `json:"request"`
@@ -44,6 +47,9 @@ type Service struct {
 	records map[string]Record
 	run Executor
 }
+const MaxArtifactBytes = 8 << 20
+const ArtifactArgument = "{artifact}"
+
 var namePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$`)
 var ErrBusy = errors.New("hardware operation in progress")
 var ErrUncertain = errors.New("unresolved hardware operation; administrative reconciliation required")
@@ -56,6 +62,9 @@ func Open(dir string,cfg Config,run Executor)(*Service,error) {
 		for action,cmd := range actions {
 			switch action { case "flash","reset","logs","test","probe": default: return nil,errors.New("invalid action") }
 			if !filepath.IsAbs(cmd.Executable) || cmd.TimeoutSeconds<1 || cmd.TimeoutSeconds>3600 { return nil,errors.New("invalid command") }
+			count:=0
+			for _,arg:=range cmd.Args{if arg==ArtifactArgument{count++}}
+			if cmd.MaxArtifactBytes<0 || cmd.MaxArtifactBytes>MaxArtifactBytes || (cmd.MaxArtifactBytes>0&&(action!="flash"||count!=1)) || (cmd.MaxArtifactBytes==0&&count!=0){return nil,errors.New("invalid artifact configuration")}
 		}
 	}
 	if err:=os.MkdirAll(dir,0700);err!=nil{return nil,err}
@@ -69,6 +78,8 @@ func Open(dir string,cfg Config,run Executor)(*Service,error) {
 	entries,err:=os.ReadDir(dir)
 	if err!=nil{s.Close();return nil,err}
 	for _,entry:=range entries {
+		// 前回の異常終了で残った私有一時成果物だけを回収する。
+		if strings.HasPrefix(entry.Name(),".artifact-")&&entry.Type().IsRegular(){if err:=os.Remove(filepath.Join(dir,entry.Name()));err!=nil{s.Close();return nil,err};continue}
 		if !strings.HasSuffix(entry.Name(),".json"){continue}
 		if !entry.Type().IsRegular(){s.Close();return nil,errors.New("invalid journal entry")}
 		data,err:=os.ReadFile(filepath.Join(dir,entry.Name()))
@@ -85,9 +96,17 @@ func (s *Service) Close() error {return s.lock.Close()}
 
 // ExecuteはIDを先に永続化し、不明な結果を自動再実行しない。
 func (s *Service) Execute(ctx context.Context,r Request)(Record,error) {
+	return s.ExecuteWithArtifact(ctx,r,nil)
+}
+
+// ExecuteWithArtifactは許可された書き込み操作に限り、ハッシュで固定したバイト列を渡す。
+func (s *Service) ExecuteWithArtifact(ctx context.Context,r Request,data []byte)(Record,error) {
 	if !namePattern.MatchString(r.ID){return Record{},errors.New("invalid operation ID")}
 	cmd,ok:=s.config.Devices[r.Device][r.Action]
 	if !ok{return Record{},errors.New("device or action not allowed")}
+	if cmd.MaxArtifactBytes>0{
+		if len(data)==0||len(data)>cmd.MaxArtifactBytes||r.ArtifactSHA256!=fmt.Sprintf("%x",sha256.Sum256(data)){return Record{},errors.New("artifact size or digest mismatch")}
+	}else if len(data)!=0||r.ArtifactSHA256!=""{return Record{},errors.New("artifact not allowed")}
 	if !s.mu.TryLock(){return Record{},ErrBusy}
 	defer s.mu.Unlock()
 	if old,ok:=s.records[r.ID];ok{
@@ -97,6 +116,13 @@ func (s *Service) Execute(ctx context.Context,r Request)(Record,error) {
 		return old,nil
 	}
 	for _,old:=range s.records{if old.Request.Device==r.Device&&(old.State=="running"||old.State=="unknown"){return Record{},ErrUncertain}}
+	if cmd.MaxArtifactBytes>0{
+		path,err:=s.stageArtifact(data)
+		if err!=nil{return Record{},err}
+		defer os.Remove(path)
+		cmd.Args=append([]string(nil),cmd.Args...)
+		for i,arg:=range cmd.Args{if arg==ArtifactArgument{cmd.Args[i]=path}}
+	}
 	rec:=Record{Request:r,State:"running",Updated:time.Now().UTC()}
 	if err:=s.save(rec);err!=nil{return Record{},err}
 	ctx,cancel:=context.WithTimeout(ctx,time.Duration(cmd.TimeoutSeconds)*time.Second)
@@ -109,6 +135,16 @@ func (s *Service) Execute(ctx context.Context,r Request)(Record,error) {
 	if saveErr:=s.save(rec);saveErr!=nil{rec.State="unknown";s.records[r.ID]=rec;return rec,saveErr}
 	if rec.State=="unknown"{return rec,ErrUncertain}
 	return rec,nil
+}
+
+// stageArtifactは要求元が指定したファイル名を使わず、私有ファイルへ保存する。
+func (s *Service) stageArtifact(data []byte)(string,error){
+	f,err:=os.CreateTemp(s.dir,".artifact-")
+	if err!=nil{return "",err}
+	path:=f.Name()
+	if _,err:=f.Write(data);err!=nil{f.Close();os.Remove(path);return "",err}
+	if err:=f.Close();err!=nil{os.Remove(path);return "",err}
+	return path,nil
 }
 
 func (s *Service) Status(id string)(Record,error){

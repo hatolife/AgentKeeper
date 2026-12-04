@@ -4,6 +4,8 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"fmt"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -25,6 +27,8 @@ type message struct {
 	ID string `json:"id"`
 	Device string `json:"device,omitempty"`
 	Action string `json:"action,omitempty"`
+	ArtifactSHA256 string `json:"artifact_sha256,omitempty"`
+	Artifact []byte `json:"artifact,omitempty"`
 }
 type reply struct {
 	Record hardware.Record `json:"record"`
@@ -38,17 +42,20 @@ func main(){
 	config:=flag.String("config","/etc/agentkeeper/hardware.json","administrator configuration")
 	state:=flag.String("state","/var/lib/agentkeeper-hardware","private state directory")
 	id:=flag.String("id","","operation ID for reconciliation")
+	artifact:=flag.String("artifact","","local firmware file for an authorized flash request")
 	confirm:=flag.Bool("confirm-reviewed",false,"confirm physical state was reviewed")
 	flag.Parse()
 	ctx,cancel:=signal.NotifyContext(context.Background(),os.Interrupt,syscall.SIGTERM);defer cancel()
-	if err:=run(ctx,*mode,*socket,*config,*state,*id,*confirm);err!=nil{log.Print(err);os.Exit(1)}
+	if err:=run(ctx,*mode,*socket,*config,*state,*id,*artifact,*confirm);err!=nil{log.Print(err);os.Exit(1)}
 }
 
 // runはクライアント操作と管理者操作を分離する。
-func run(ctx context.Context,mode,socket,config,state,id string,confirm bool)error{
+func run(ctx context.Context,mode,socket,config,state,id,artifact string,confirm bool)error{
+	if artifact!=""&&mode!="call"{return errors.New("artifact option is only valid for call")}
 	if mode=="call"{
 		var req message
 		if err:=readMessage(os.Stdin,&req);err!=nil{return err}
+		if artifact!=""{if err:=attachArtifact(&req,artifact);err!=nil{return err}}
 		var dial net.Dialer
 		conn,err:=dial.DialContext(ctx,"unix",socket);if err!=nil{return err};defer conn.Close()
 		_ = conn.SetDeadline(time.Now().Add(3700*time.Second))
@@ -75,9 +82,24 @@ func run(ctx context.Context,mode,socket,config,state,id string,confirm bool)err
 }
 
 func readMessage(r io.Reader,out *message)error{
-	line,err:=bufio.NewReaderSize(r,65536).ReadSlice('\n');if err!=nil{return errors.New("invalid request line")}
+	const maxMessageBytes=12<<20
+	line,err:=bufio.NewReader(io.LimitReader(r,maxMessageBytes+1)).ReadBytes('\n')
+	if err!=nil||len(line)>maxMessageBytes{return errors.New("invalid or oversized request line")}
 	d:=json.NewDecoder(bytes.NewReader(line));d.DisallowUnknownFields()
 	if err:=d.Decode(out);err!=nil{return errors.New("invalid request")};if d.Decode(new(any))!=io.EOF{return errors.New("trailing request data")};return nil
+}
+
+// attachArtifactはクライアント側で読み取り、ホストにパスを送信しない。
+func attachArtifact(req *message,path string)error{
+	if req.Method!="execute"||req.Action!="flash"||len(req.Artifact)!=0{return errors.New("artifact requires a flash request without inline data")}
+	f,err:=os.OpenFile(path,os.O_RDONLY|syscall.O_NONBLOCK,0);if err!=nil{return err};defer f.Close()
+	info,err:=f.Stat();if err!=nil||!info.Mode().IsRegular()||info.Size()<1||info.Size()>hardware.MaxArtifactBytes{return errors.New("invalid firmware file")}
+	data,err:=io.ReadAll(io.LimitReader(f,hardware.MaxArtifactBytes+1))
+	if err!=nil||len(data)==0||len(data)>hardware.MaxArtifactBytes{return errors.New("invalid firmware size")}
+	digest:=fmt.Sprintf("%x",sha256.Sum256(data))
+	if req.ArtifactSHA256!=""&&req.ArtifactSHA256!=digest{return errors.New("firmware digest mismatch")}
+	req.ArtifactSHA256=digest;req.Artifact=data
+	return nil
 }
 
 // serveは管理者が作成した書き込み制限付きディレクトリ内のソケットだけを公開する。
@@ -109,7 +131,11 @@ func handle(ctx context.Context,c net.Conn,s *hardware.Service){
 	var rec hardware.Record
 	err:=readMessage(c,&req)
 	if err==nil{
-		switch req.Method{case "execute":rec,err=s.Execute(ctx,hardware.Request{ID:req.ID,Device:req.Device,Action:req.Action});case "status":rec,err=s.Status(req.ID);default:err=errors.New("method not allowed")}
+		switch req.Method{
+		case "execute":rec,err=s.ExecuteWithArtifact(ctx,hardware.Request{ID:req.ID,Device:req.Device,Action:req.Action,ArtifactSHA256:req.ArtifactSHA256},req.Artifact)
+		case "status":if len(req.Artifact)!=0||req.ArtifactSHA256!=""{err=errors.New("artifact not allowed for status")}else{rec,err=s.Status(req.ID)}
+		default:err=errors.New("method not allowed")
+		}
 	}
 	response:=reply{Record:rec};if err!=nil{response.Error=err.Error()}
 	_ = c.SetWriteDeadline(time.Now().Add(5*time.Second));_ = json.NewEncoder(c).Encode(response)

@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"bytes"
+	"strings"
 	"encoding/json"
 	"net"
 	"os"
@@ -33,4 +35,19 @@ func TestSocket(t *testing.T){
 		var response reply;err=json.NewDecoder(c).Decode(&response);c.Close();if err!=nil{t.Fatal(err)}
 		if (response.Error=="")!=tc.valid{t.Fatalf("unexpected response: %+v",response)}
 	}
+}
+
+func TestArtifactRequest(t *testing.T){
+	path:=filepath.Join(t.TempDir(),"test.uf2")
+	if err:=os.WriteFile(path,[]byte("example"),0600);err!=nil{t.Fatal(err)}
+	r:=message{Method:"execute",ID:"test",Device:"board",Action:"flash"}
+	if err:=attachArtifact(&r,path);err!=nil{t.Fatal(err)}
+	if string(r.Artifact)!="example"||len(r.ArtifactSHA256)!=64{t.Fatalf("bad artifact: %+v",r)}
+	data,err:=json.Marshal(r);if err!=nil{t.Fatal(err)}
+	var received message
+	if err:=readMessage(bytes.NewReader(append(data,'\n')),&received);err!=nil{t.Fatal(err)}
+	if !bytes.Equal(received.Artifact,r.Artifact)||received.ArtifactSHA256!=r.ArtifactSHA256{t.Fatal("round trip failed")}
+	if err:=attachArtifact(&message{Method:"status"},path);err==nil{t.Fatal("status artifact accepted")}
+	if err:=readMessage(strings.NewReader(strings.Repeat("x",12<<20+1)+"\n"),&received);err==nil{t.Fatal("oversized frame accepted")}
+	if err:=readMessage(strings.NewReader("{\"method\":\"execute\",\"artifact_path\":\"/etc/passwd\"}\n"),&received);err==nil{t.Fatal("host path accepted")}
 }
