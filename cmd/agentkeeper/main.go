@@ -155,7 +155,7 @@ func serve(ctx context.Context,cfg config.Config,store *state.Store,o options)er
 	var source *githubtasks.Source
 	if cfg.GitHub != nil {
 		source,err=githubSource(ctx,*cfg.GitHub,dir,roots)
-		if err!=nil{return err}
+		if err!=nil{source=nil;log.Print("GitHub source disabled: check repository and private token file")}
 	}
 	worker,workerHome,err := makeAdapter(cfg,cfg.WorkerAgent,o.codexHome,dir,store,workspace,roots[1:]...)
 	if err != nil { return err }
