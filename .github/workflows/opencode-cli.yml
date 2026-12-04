@@ -6,12 +6,14 @@ on:
       - 'cmd/opencode-bridge/**'
       - 'configs/opencode/**'
       - 'deploy/check-opencode-cli.sh'
+      - 'deploy/test-opencode-offline.mjs'
       - '.github/workflows/opencode-cli.yml'
   pull_request:
     paths:
       - 'cmd/opencode-bridge/**'
       - 'configs/opencode/**'
       - 'deploy/check-opencode-cli.sh'
+      - 'deploy/test-opencode-offline.mjs'
       - '.github/workflows/opencode-cli.yml'
 permissions:
   contents: read
@@ -34,3 +36,16 @@ jobs:
           export HOME="$(mktemp -d)"
           export XDG_CONFIG_HOME="$HOME/config" XDG_DATA_HOME="$HOME/data" XDG_STATE_HOME="$HOME/state" XDG_CACHE_HOME="$HOME/cache"
           sh deploy/check-opencode-cli.sh
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Build bridge
+        run: CGO_ENABLED=0 go build -trimpath -o "$RUNNER_TEMP/ak-opencode/bridge" ./cmd/opencode-bridge
+      - name: Real CLI offline fixture (no external inference)
+        run: |
+          docker run --rm --network none --read-only --user 1000:1000 --cap-drop ALL --security-opt no-new-privileges --tmpfs /tmp:rw,exec,mode=1777 \
+            --mount "type=bind,source=$RUNNER_TEMP/ak-opencode,target=/opt/ak,readonly" \
+            --mount "type=bind,source=$GITHUB_WORKSPACE/configs/opencode,target=/ak-config,readonly" \
+            --mount "type=bind,source=$GITHUB_WORKSPACE/deploy/test-opencode-offline.mjs,target=/test.mjs,readonly" \
+            node:22-bookworm node /test.mjs
