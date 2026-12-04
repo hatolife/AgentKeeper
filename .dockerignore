@@ -1,0 +1,9 @@
+.git
+.env
+*.local.json
+state
+worktrees
+secrets
+**/auth.json
+**/.codex
+**/.opencode

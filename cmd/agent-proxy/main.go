@@ -26,7 +26,7 @@ func run(ctx context.Context,input io.Reader,output io.Writer)error{
 	var r struct{Role string `json:"role"`}
 	if json.Unmarshal(data,&r)!=nil||(r.Role!="worker"&&r.Role!="supervisor"){return errors.New("invalid role")}
 	var dial net.Dialer
-	c,err:=dial.DialContext(ctx,"unix","/run/agentkeeper-agents/"+r.Role+".sock");if err!=nil{return err};defer c.Close()
+	c,err:=dial.DialContext(ctx,"unix","/run/agentkeeper-agents/"+r.Role+"/control.sock");if err!=nil{return err};defer c.Close()
 	_ = c.SetDeadline(time.Now().Add(46*time.Minute))
 	done:=make(chan struct{});defer close(done)
 	go func(){select{case <-ctx.Done():c.Close();case <-done:}}()

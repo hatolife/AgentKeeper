@@ -1,0 +1,85 @@
+x-runtime: &runtime
+  image: agentkeeper:local
+  init: true
+  user: '10000:10000'
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  restart: unless-stopped
+  stop_grace_period: 1m
+  tmpfs:
+    - /tmp:mode=1777,size=1g
+
+services:
+  controller:
+    <<: *runtime
+    build: .
+    command:
+      - agentkeeper
+      - -mode
+      - run
+      - -config
+      - /ak/config/controller.json
+      - -workspace
+      - /work/repo
+      - -verify-command
+      - /ak/trusted/verify
+    depends_on: [worker, supervisor]
+    volumes:
+      - {type: bind, source: '${AK_DATA_DIR:?absolute data directory required}/controller/state', target: /ak/state, bind: {create_host_path: false}}
+      - {type: bind, source: '${AK_DATA_DIR}/controller/profiles', target: /ak/profiles, read_only: true, bind: {create_host_path: false}}
+      - {type: bind, source: '${AK_DATA_DIR}/config', target: /ak/config, read_only: true, bind: {create_host_path: false}}
+      - {type: bind, source: '${AK_DATA_DIR}/trusted', target: /ak/trusted, read_only: true, bind: {create_host_path: false}}
+      - {type: bind, source: '${AK_DATA_DIR}/secrets', target: /ak/secrets, read_only: true, bind: {create_host_path: false}}
+      - {type: bind, source: '${AK_DATA_DIR}/project/repo', target: /work/repo, bind: {create_host_path: false}}
+      - {type: bind, source: '${AK_DATA_DIR}/project/trees', target: /work/trees, bind: {create_host_path: false}}
+      - {type: bind, source: '${AK_DATA_DIR}/sockets/worker', target: /run/agentkeeper-agents/worker, read_only: true, bind: {create_host_path: false}}
+      - {type: bind, source: '${AK_DATA_DIR}/sockets/supervisor', target: /run/agentkeeper-agents/supervisor, read_only: true, bind: {create_host_path: false}}
+  worker:
+    <<: *runtime
+    environment:
+      HOME: /agent/home
+    command:
+      - agent-endpoint
+      - -role
+      - worker
+      - -driver
+      - '${AK_WORKER_DRIVER:-codex}'
+      - -provider
+      - '${AK_WORKER_PROVIDER:-openai}'
+      - -model
+      - '${AK_WORKER_MODEL:?worker model required}'
+      - -command
+      - '${AK_WORKER_COMMAND:-/opt/agentkeeper/tools/codex}'
+      - -socket
+      - /run/agentkeeper-agents/worker/control.sock
+    volumes:
+      - {type: bind, source: '${AK_DATA_DIR}/worker/home', target: /agent/home, bind: {create_host_path: false}}
+      - {type: bind, source: '${AK_TOOLS_DIR:?trusted CLI directory required}', target: /opt/agentkeeper/tools, read_only: true, bind: {create_host_path: false}}
+      - {type: bind, source: '${AK_DATA_DIR}/project/repo', target: /work/repo, bind: {create_host_path: false}}
+      - {type: bind, source: '${AK_DATA_DIR}/project/trees', target: /work/trees, bind: {create_host_path: false}}
+      - {type: bind, source: '${AK_DATA_DIR}/sockets/worker', target: /run/agentkeeper-agents/worker, bind: {create_host_path: false}}
+  supervisor:
+    <<: *runtime
+    environment:
+      HOME: /agent/home
+    command:
+      - agent-endpoint
+      - -role
+      - supervisor
+      - -driver
+      - '${AK_SUPERVISOR_DRIVER:-codex}'
+      - -provider
+      - '${AK_SUPERVISOR_PROVIDER:-openai}'
+      - -model
+      - '${AK_SUPERVISOR_MODEL:?supervisor model required}'
+      - -command
+      - '${AK_SUPERVISOR_COMMAND:-/opt/agentkeeper/tools/codex}'
+      - -socket
+      - /run/agentkeeper-agents/supervisor/control.sock
+    volumes:
+      - {type: bind, source: '${AK_DATA_DIR}/supervisor/home', target: /agent/home, bind: {create_host_path: false}}
+      - {type: bind, source: '${AK_TOOLS_DIR}', target: /opt/agentkeeper/tools, read_only: true, bind: {create_host_path: false}}
+      - {type: bind, source: '${AK_DATA_DIR}/project/repo', target: /work/repo, read_only: true, bind: {create_host_path: false}}
+      - {type: bind, source: '${AK_DATA_DIR}/project/trees', target: /work/trees, read_only: true, bind: {create_host_path: false}}
+      - {type: bind, source: '${AK_DATA_DIR}/sockets/supervisor', target: /run/agentkeeper-agents/supervisor, bind: {create_host_path: false}}

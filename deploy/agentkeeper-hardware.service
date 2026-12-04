@@ -1,0 +1,26 @@
+[Unit]
+Description=AgentKeeper restricted hardware service
+After=local-fs.target
+
+[Service]
+Type=simple
+User=agentkeeper-hardware
+Group=agentkeeper-hil
+ExecStart=/opt/agentkeeper/bin/hardware-agent -mode serve
+Restart=on-failure
+RestartSec=5s
+StateDirectory=agentkeeper-hardware
+StateDirectoryMode=0700
+RuntimeDirectory=agentkeeper-hardware
+RuntimeDirectoryMode=0750
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+DevicePolicy=closed
+CapabilityBoundingSet=
+TimeoutStopSec=60s
+
+[Install]
+WantedBy=multi-user.target

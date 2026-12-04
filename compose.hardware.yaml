@@ -1,0 +1,11 @@
+# 管理者が許可した試験環境でのみ追加する。
+services:
+  worker:
+    group_add: ['${AK_HARDWARE_GID:?hardware socket group required}']
+    volumes:
+      - type: bind
+        source: /run/agentkeeper-hardware
+        target: /run/agentkeeper-hardware
+        read_only: true
+        bind:
+          create_host_path: false

@@ -1,0 +1,23 @@
+{
+	"state_dir": "/ak/state",
+	"worktree_root": "/work/trees",
+	"poll_seconds": 10,
+	"stall_seconds": 300,
+	"max_attempts": 3,
+	"worker_agent": {
+		"driver": "command",
+		"command": "/usr/local/bin/agent-proxy",
+		"home": "/ak/profiles/worker",
+		"provider": "openai",
+		"model": "REPLACE_WITH_APPROVED_MODEL",
+		"isolation_configured": true
+	},
+	"supervisor_agent": {
+		"driver": "command",
+		"command": "/usr/local/bin/agent-proxy",
+		"home": "/ak/profiles/supervisor",
+		"provider": "openai",
+		"model": "REPLACE_WITH_APPROVED_MODEL",
+		"isolation_configured": true
+	}
+}
