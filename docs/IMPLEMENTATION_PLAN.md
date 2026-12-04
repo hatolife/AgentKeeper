@@ -11,10 +11,12 @@ Controller と Worker の境界は明示的な要求/結果、タイムアウト
 1. 設計・規約・チケット・Go骨格、設定、CI。
 2. 永続状態機械、再開、キュー、排他、障害注入試験。
 3. Codex transport、Worker/Supervisor の構造化応答、継続・再計画、fake と実CLIの分離。
+3a. #13: エージェント共通境界と役割別の選択、Codex互換、外部CLIプロトコルとfake試験。
 4. GitHubタスク取得・重複防止・worktree・進捗/完了条件。並行作業は後回しにできるが独立作業への切替は必須。
 5. Discord Bot、監視、通知・入力認可・停止再開。
 6. Hardware Agent の限定API、対象機器登録、排他・復旧手順・fake。
 7. Docker/Compose、非root、永続化、起動手順、統合・障害注入・安全性試験。
+7a. #14: OpenCode等の実CLI接続、モデル・費用・権限設定、セッション引継ぎと隔離の検証。
 8. 人間の準備後にCodex認証、Discord、実機試験を実施し記録。
 
 ## 完了基準

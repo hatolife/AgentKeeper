@@ -11,6 +11,7 @@ Keep agents working.
 - [実装計画](docs/IMPLEMENTATION_PLAN.md)
 - [マイルストーン](docs/MILESTONES.md)
 - [人間向け作業依頼書](docs/HUMAN_REQUESTS.md)
+- [マルチエージェント設計](docs/AGENT_BACKENDS.md)
 
 ## チケット
 
@@ -28,6 +29,9 @@ Keep agents working.
 | [0010](https://github.com/hatolife/AgentKeeper/issues/10) | M4 | 統合・障害注入 | 0005–0009 |
 | [0011](https://github.com/hatolife/AgentKeeper/issues/11) | M5 | 実環境受入 | 0009, 0010, 0012 |
 | [0012](https://github.com/hatolife/AgentKeeper/issues/12) | M5 | 人間の準備作業 | M0 |
+
+| [0013](https://github.com/hatolife/AgentKeeper/issues/13) | M2 | エージェント共通化・役割別選択 | 0004, 0005 |
+| [0014](https://github.com/hatolife/AgentKeeper/issues/14) | M4 | OpenCode・GLM等の接続 | 0013 |
 
 進捗・再開位置の原本は各Issueとそのコメント。実装チケットは0012を待たず進める。
 
