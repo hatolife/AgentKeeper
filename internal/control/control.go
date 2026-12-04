@@ -93,18 +93,54 @@ func ApplyState(st *state.State,command string,now time.Time)(string,bool,error)
 // Summaryは秘密・モデルの生出力を含まない状態概要を生成する。
 func Summary(st state.State,mode string)string{
 	counts:=map[state.Status]int{}
+	dependencies:=dependencyProblems(st)
 	ids:=make([]string,0,len(st.Tasks))
 	for id,t:=range st.Tasks{
 		counts[t.Status]++
-		if mode=="tasks" || (mode=="blocked" && (t.Status==state.Blocked || t.Status==state.WaitHuman || t.Status==state.Reconcile)) || (mode=="status" && (t.Status==state.Running || t.Status==state.Reviewing)){ids=append(ids,id)}
+		if mode=="tasks" || (mode=="blocked" && (t.Status==state.Blocked || t.Status==state.WaitHuman || t.Status==state.Reconcile || dependencies[id]!="")) || (mode=="status" && (t.Status==state.Running || t.Status==state.Reviewing)){ids=append(ids,id)}
 	}
 	sort.Strings(ids)
 	text:=fmt.Sprintf("AgentKeeper: paused=%t, total=%d, completed=%d, queued=%d, running=%d, review=%d, retry=%d, blocked=%d, human=%d, reconcile=%d",st.Paused,len(st.Tasks),counts[state.Completed],counts[state.Queued],counts[state.Running],counts[state.Review]+counts[state.Reviewing],counts[state.Retrying],counts[state.Blocked],counts[state.WaitHuman],counts[state.Reconcile])
+	if len(dependencies)>0{text+=fmt.Sprintf(", dependency_wait=%d",len(dependencies))}
 	for i,id:=range ids{
 		if i>=15 || len(text)>1400{ text+="\n…";break }
 		label:=strings.Map(func(r rune)rune{if r<32 || r==127{return ' '};return r},id)
 		if len([]rune(label))>80{label=string([]rune(label)[:80])+"…"}
 		text+=fmt.Sprintf("\n%s: %s",label,st.Tasks[id].Status)
+		if reason:=dependencies[id];reason!=""{text+=" ("+reason+")"}
 	}
 	return text
+}
+
+
+// dependencyProblemsは未完了の依存関係を診断する。循環があっても独立タスクの実行は妨げない。
+func dependencyProblems(st state.State) map[string]string {
+	result:=make(map[string]string)
+	visiting:=make(map[string]bool)
+	cache:=make(map[string]string)
+	var visit func(string)string
+	visit=func(id string)string{
+		if visiting[id]{return "dependency cycle"}
+		if value,ok:=cache[id];ok{return value}
+		task,ok:=st.Tasks[id]
+		if !ok{return "missing dependency"}
+		if task.Status==state.Completed{return ""}
+		visiting[id]=true
+		defer delete(visiting,id)
+		reason:=""
+		for _,dep:=range task.Dependencies{
+			if st.Tasks[dep].Status==state.Completed{continue}
+			if reason==""{reason="waiting for dependency"}
+			switch visit(dep){
+			case "dependency cycle":reason="dependency cycle"
+			case "missing dependency":if reason!="dependency cycle"{reason="missing dependency"}
+			}
+		}
+		cache[id]=reason
+		return reason
+	}
+	for id,task:=range st.Tasks{
+		if task.Status!=state.Completed{if reason:=visit(id);reason!=""{result[id]=reason}}
+	}
+	return result
 }
