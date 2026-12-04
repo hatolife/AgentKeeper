@@ -73,3 +73,7 @@ sudo systemctl stop agentkeeper-native-worker agentkeeper-native-supervisor
 - https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html
 
 `deploy/diagnose-codex-sandbox.sh` を非rootの対象環境（ホスト、または既定の隔離を維持したコンテナ）で実行すると、カーネル、名前空間上限、LSM、seccomp、capabilityとuserns試験結果を表示する。管理設定変更は行わない。特定のsyscall許可だけで安全性を保証できるわけではない。実Codex起動前検査が成功しない場合はnative候補へ進む。既定DockerのFAILを隠さない。
+
+## Hardware Agent接続（任意・管理者の明示許可）
+
+native用の `deploy/native/agentkeeper-native-hardware.service.example` と `deploy/native/worker-hardware.conf.example` を追加した。prepare-nativeはこれらをインストールしない。実機を扱うためのサービスアカウント、専用agentkeeper-hilグループ、固定操作と対象機器を管理者が設定してから、前者を /etc/systemd/system/agentkeeper-native-hardware.service、後者を /etc/systemd/system/agentkeeper-native-worker.service.d/hardware.conf に配置する。設定は /etc/agentkeeper-native-hardware/config.json（root管理、専用hardwareグループのみ読取り可能）。既存アカウント・サービスを無断変更しない。Workerだけに接続グループを追加し、ControllerとSupervisorには公開しない。実機アダプター、udev、DeviceAllowは機器の識別と安全確認後に設定する。既定DevicePolicy=closedを変更しない限り実USB機器の操作は許可されない。実機の代わりに/usr/bin/trueを登録した試験は可能。詳細は [HARDWARE_AGENT.md](HARDWARE_AGENT.md)。実CLIの内側から限定ソケットへ接続できるかも運用時に確認する。

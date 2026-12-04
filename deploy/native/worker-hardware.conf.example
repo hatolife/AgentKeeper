@@ -1,0 +1,7 @@
+# 管理者が明示的に許可した試験機を利用する場合だけ追加する。
+[Unit]
+Wants=agentkeeper-native-hardware.service
+After=agentkeeper-native-hardware.service
+
+[Service]
+SupplementaryGroups=agentkeeper-hil

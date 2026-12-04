@@ -1,0 +1,30 @@
+[Unit]
+Description=AgentKeeper native restricted hardware service
+After=local-fs.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=agentkeeper-hardware
+Group=agentkeeper-hil
+ExecStart=/var/lib/agentkeeper-native/install/bin/hardware-agent -mode serve -config /etc/agentkeeper-native-hardware/config.json -state /var/lib/agentkeeper-hardware -socket /run/agentkeeper-hardware/control.sock
+Restart=on-failure
+RestartSec=15s
+StateDirectory=agentkeeper-hardware
+StateDirectoryMode=0700
+RuntimeDirectory=agentkeeper-hardware
+RuntimeDirectoryMode=0750
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+CapabilityBoundingSet=
+DevicePolicy=closed
+TimeoutStopSec=60s
+
+[Install]
+WantedBy=multi-user.target
