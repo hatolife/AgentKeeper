@@ -35,6 +35,7 @@ func TestReplayAndRecovery(t *testing.T){
 	if _,err:=s.Execute(context.Background(),Request{ID:"next",Device:"board",Action:"reset"});!errors.Is(err,ErrUncertain){t.Fatal(err)}
 	if _,err:=s.Execute(context.Background(),Request{ID:"other",Device:"other",Action:"test"});err!=nil{t.Fatal(err)}
 	if _,err:=s.Reconcile("interrupted");err!=nil{t.Fatal(err)}
+	if rec,err:=s.Execute(context.Background(),Request{ID:"interrupted",Device:"board",Action:"flash"});err==nil||rec.State!="reconciled"{t.Fatal("reconciliation mistaken for success")}
 	if _,err:=s.Execute(context.Background(),Request{ID:"next",Device:"board",Action:"reset"});err!=nil{t.Fatal(err)}
 	if calls!=6{t.Fatal(calls)}
 }

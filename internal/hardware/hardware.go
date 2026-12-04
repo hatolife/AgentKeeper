@@ -93,6 +93,7 @@ func (s *Service) Execute(ctx context.Context,r Request)(Record,error) {
 	if old,ok:=s.records[r.ID];ok{
 		if old.Request!=r{return Record{},errors.New("operation ID conflict")}
 		if old.State=="running"||old.State=="unknown"{return old,ErrUncertain}
+		if old.State=="reconciled"{return old,errors.New("operation reconciled, not verified successful")}
 		return old,nil
 	}
 	for _,old:=range s.records{if old.Request.Device==r.Device&&(old.State=="running"||old.State=="unknown"){return Record{},ErrUncertain}}
