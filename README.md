@@ -15,6 +15,10 @@ Keep agents working.
 - [GitHub連携](docs/GITHUB_TASKS.md)
 - [監視・Discord](docs/DISCORD.md)
 
+- [OpenCode接続](docs/OPENCODE.md)
+- [Hardware Agent](docs/HARDWARE_AGENT.md)
+- [Docker運用](docs/DEPLOYMENT.md)
+
 ## チケット
 
 | ID | マイルストーン | 内容 | 依存 |
