@@ -54,11 +54,20 @@ func (c Commands) run(ctx context.Context,t state.Task,path string)([]byte,error
 	dir,err := c.Workspace(t)
 	if err != nil { return nil,err }
 	if !filepath.IsAbs(dir) { return nil,fmt.Errorf("absolute workspace required") }
+	// 実体と指定パスの両方で作業領域の管理下にないことを確認する。
+	dir = filepath.Clean(dir)
+	resolvedDir,err := filepath.EvalSymlinks(dir)
+	if err != nil { return nil,err }
 	executable,err := filepath.EvalSymlinks(path)
 	if err != nil { return nil,err }
-	relative,err := filepath.Rel(dir,executable)
-	if err != nil { return nil,err }
-	if relative == "." || (relative != ".." && !strings.HasPrefix(relative,".."+string(os.PathSeparator))) { return nil,fmt.Errorf("trusted executable must be outside workspace") }
+	for _,root := range []string{dir,resolvedDir} {
+		for _,candidate := range []string{filepath.Clean(path),executable} {
+			relative,err := filepath.Rel(root,candidate)
+			if err != nil { return nil,err }
+			if relative == "." || (relative != ".." && !strings.HasPrefix(relative,".."+string(os.PathSeparator))) { return nil,fmt.Errorf("trusted executable must be outside workspace") }
+		}
+	}
+	dir = resolvedDir
 	data,err := json.Marshal(t)
 	if err != nil { return nil,err }
 	timeout := c.Timeout
