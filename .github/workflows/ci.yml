@@ -18,3 +18,12 @@ jobs:
       - run: go vet ./...
       - run: go test -race ./...
       - run: go build ./cmd/agentkeeper
+  docker-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check Compose availability
+        run: docker compose version
+      - name: Build and test isolated fake agents
+        run: sudo sh deploy/smoke-compose.sh
