@@ -78,6 +78,8 @@ SH
 chmod 0755 "$AK_TOOLS_DIR/codex" "$AK_DATA_DIR/trusted/verify" "$AK_DATA_DIR/trusted/progress"
 git -C "$AK_DATA_DIR/project/repo" init -q
 git -C "$AK_DATA_DIR/project/repo" -c user.name=smoke -c user.email=smoke@example.invalid commit -q --allow-empty -m initial
+printf "%s\n" synthetic-controller-secret >"$AK_DATA_DIR/secrets/controller-only"
+chmod 0600 "$AK_DATA_DIR/secrets/controller-only"
 chown -R 10000:10000 "$AK_DATA_DIR"
 compose build controller
 compose up -d --no-build worker supervisor
@@ -110,6 +112,18 @@ assert s['tasks']['smoke']['status']==sys.argv[3], s
 PY
 }
 wait_sockets
+# 実コンテナで役割別マウントと最小権限を確認する。
+for role in worker supervisor; do
+	compose exec -T "$role" sh -eu -c '
+		[ "$(id -u)" = 10000 ]
+		[ ! -S /var/run/docker.sock ]
+		[ ! -e /ak/secrets/controller-only ]
+		grep -Eq "^CapEff:[[:space:]]+0+$" /proc/self/status
+		grep -Eq "^NoNewPrivs:[[:space:]]+1$" /proc/self/status
+	'
+done
+compose exec -T worker sh -eu -c '[ ! -S /run/agentkeeper-agents/supervisor/control.sock ]; test -w /work/trees; test -w /agent/home'
+compose exec -T supervisor sh -eu -c '[ ! -S /run/agentkeeper-agents/worker/control.sock ]; ! touch /work/repo/forbidden; ! touch /work/trees/forbidden; test -w /agent/home'
 call -mode enqueue -task-file /ak/config/task.json
 step
 assert_state false queued

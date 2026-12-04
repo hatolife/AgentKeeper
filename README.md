@@ -38,6 +38,8 @@ Keep agents working.
 | [0013](https://github.com/hatolife/AgentKeeper/issues/13) | M2 | エージェント共通化・役割別選択 | 0004, 0005 |
 | [0014](https://github.com/hatolife/AgentKeeper/issues/14) | M4 | OpenCode・GLM等の接続 | 0013 |
 
+| [0015](https://github.com/hatolife/AgentKeeper/issues/15) | M3 | 安全なFW成果物受け渡し | 0008, 0009 |
+
 進捗・再開位置の原本は各Issueとそのコメント。実装チケットは0012を待たず進める。
 
 ## 開発

@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
+	"fmt"
 	"bytes"
 	"strings"
 	"encoding/json"
@@ -16,19 +18,27 @@ import (
 
 func TestSocket(t *testing.T){
 	dir:=t.TempDir();if err:=os.Chmod(dir,0700);err!=nil{t.Fatal(err)}
-	cfg:=hardware.Config{Devices:map[string]map[string]hardware.Command{"board":{"test":{Executable:"/bin/true",TimeoutSeconds:1}}}}
-	s,err:=hardware.Open(filepath.Join(dir,"state"),cfg,func(context.Context,hardware.Command)(string,error){return "ok",nil});if err!=nil{t.Fatal(err)};defer s.Close()
+	cfg:=hardware.Config{Devices:map[string]map[string]hardware.Command{"board":{"test":{Executable:"/bin/true",TimeoutSeconds:1},"flash":{Executable:"/bin/true",Args:[]string{hardware.ArtifactArgument},TimeoutSeconds:1,MaxArtifactBytes:32}}}}
+	s,err:=hardware.Open(filepath.Join(dir,"state"),cfg,func(_ context.Context,c hardware.Command)(string,error){
+		if len(c.Args)>0{data,err:=os.ReadFile(c.Args[0]);if err!=nil||string(data)!="firmware"{return "",fmt.Errorf("bad staged firmware")}}
+		return "ok",nil
+	});if err!=nil{t.Fatal(err)};defer s.Close()
 	ctx,cancel:=context.WithCancel(context.Background());done:=make(chan error,1)
 	path:=filepath.Join(dir,"control.sock")
 	go func(){done<-serve(ctx,path,s)}()
 	defer func(){cancel();if err:=<-done;err!=nil{t.Error(err)}}()
 	deadline:=time.Now().Add(time.Second)
 	for { if _,err:=os.Stat(path);err==nil{break};if time.Now().After(deadline){t.Fatal("socket unavailable")};time.Sleep(time.Millisecond) }
+	digest:=fmt.Sprintf("%x",sha256.Sum256([]byte("firmware")))
 	for _,tc:=range []struct{raw string; valid bool}{
 		{`{"method":"execute","id":"abc","device":"board","action":"test"}`,true},
 		{`{"method":"status","id":"abc"}`,true},
 		{`{"method":"reconcile","id":"abc"}`,false},
 		{`{"method":"execute","id":"def","device":"board","action":"test","args":["bad"]}`,false},
+		{`{"method":"execute","id":"fw","device":"board","action":"flash","artifact_sha256":"`+digest+`","artifact":"ZmlybXdhcmU="}`,true},
+		{`{"method":"execute","id":"fw","device":"board","action":"flash","artifact_sha256":"`+digest+`","artifact":"ZmlybXdhcmU="}`,true},
+		{`{"method":"execute","id":"bad","device":"board","action":"flash","artifact_sha256":"`+digest+`","artifact":"YmFk"}`,false},
+		{`{"method":"status","id":"fw","artifact":"ZmlybXdhcmU="}`,false},
 	}{
 		c,err:=net.Dial("unix",path);if err!=nil{t.Fatal(err)}
 		_ = c.SetDeadline(time.Now().Add(time.Second));_,err=c.Write([]byte(tc.raw+"\n"));if err!=nil{c.Close();t.Fatal(err)}
