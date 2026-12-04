@@ -44,15 +44,16 @@ done
 # 作業ファイルは共有グループで読めるが、Supervisorには書込み権限を与えない。
 install -d -o "$worker" -g "$group" -m 0750 "$root/work"
 chmod 2750 "$root/work"
-runuser -u "$worker" -- sh -c 'umask 027; printf fixture > "$1/marker"; chgrp "$2" "$1/marker"; chmod 0640 "$1/marker"' sh "$root/work" "$group"
+runuser -u "$worker" -g "$group" -- sh -c 'umask 027; printf fixture > "$1/marker"; chgrp "$2" "$1/marker"; chmod 0640 "$1/marker"' sh "$root/work" "$group"
 stat -c "%A %U:%G %n" "$root/work" "$root/work/marker"
-runuser -u "$supervisor" -- test -r "$root/work/marker"
-runuser -u "$supervisor" -- test ! -w "$root/work/marker"
-runuser -u "$supervisor" -- test ! -w "$root/work"
+runuser -u "$supervisor" -g "$group" -- id
+runuser -u "$supervisor" -g "$group" -- test -r "$root/work/marker"
+runuser -u "$supervisor" -g "$group" -- test ! -w "$root/work/marker"
+runuser -u "$supervisor" -g "$group" -- test ! -w "$root/work"
 # 実CLIのnative sandboxとendpoint起動を各専用UIDのHOMEで確認する。
 cp "$(dirname "$0")/check-codex-endpoint.sh" "$root/check.sh"
 chmod 0755 "$root/check.sh"
 for u in "$worker" "$supervisor"; do
-	runuser -u "$u" -- env -i PATH=/usr/bin:/bin HOME="$root/$u" AK_CODEX_TEST_ROOT="$root/$u" LANG=C.UTF-8 sh "$root/check.sh" "$root/endpoint" "$root/codex"
+	runuser -u "$u" -g "$group" -- env -i PATH=/usr/bin:/bin HOME="$root/$u" AK_CODEX_TEST_ROOT="$root/$u" LANG=C.UTF-8 sh "$root/check.sh" "$root/endpoint" "$root/codex"
 done
 printf '%s\n' 'PASS: native fixture separate UIDs, private homes, controller secret, read-only shared workspace and real Codex startup.'
