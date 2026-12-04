@@ -4,6 +4,8 @@
 Controller、Worker、Supervisorを別コンテナに分ける。Controllerはタスク状態、GitHub/Discord認証、独立検証を管理し、エージェントはUnix socketで呼び出す。Worker/Supervisorは役割ごとに別の認証・セッションHOMEを持つ。Supervisorの作業ツリーは読み取り専用。Docker socket、特権コンテナ、公開ポート、USB全体のマウントは使用しない。WorkerとControllerが対象プロジェクトのGit共通ディレクトリを共有するため、初期版の隔離単位はプロジェクトであり、相互に不信な複数プロジェクトを同じ実行環境に混在させない。
 
 ## 管理者の準備
+
+新規専用データ領域に限り `sudo sh deploy/prepare-host.sh /var/lib/agentkeeper` でディレクトリと設定例を作成できる。既存領域は拒否する。設定後は `deploy/preflight.sh` で読取り専用の事前確認を行う。受入項目は [ACCEPTANCE.md](ACCEPTANCE.md)。
 1. Docker Engine/ComposeとGitをインストールする。リポジトリ外の絶対パスをAK_DATA_DIR、管理者が用意した公式CLI専用ディレクトリをAK_TOOLS_DIRに指定する。CLIはLinux用のバージョン固定済み実行ファイル（必要ならランタイムを含む）を準備する。自動インストール・APIキー課金は行わない。
 2. AK_DATA_DIRに下記ディレクトリを作る。コンテナ内UID/GIDは10000。永続領域は必要な役割だけに読み書きさせ、秘密と設定は他の役割に公開しない。設定、信頼済み検証コマンド、CLIを管理者管理下に置く。既存リポジトリや個人ファイルを一括chownしない。
    - controller/state, controller/profiles/worker, controller/profiles/supervisor

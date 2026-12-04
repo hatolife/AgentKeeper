@@ -18,6 +18,7 @@ Keep agents working.
 - [OpenCode接続](docs/OPENCODE.md)
 - [Hardware Agent](docs/HARDWARE_AGENT.md)
 - [Docker運用](docs/DEPLOYMENT.md)
+- [実環境受入チェックリスト](docs/ACCEPTANCE.md)
 
 ## チケット
 
@@ -37,14 +38,13 @@ Keep agents working.
 | [0012](https://github.com/hatolife/AgentKeeper/issues/12) | M5 | 人間の準備作業 | M0 |
 | [0013](https://github.com/hatolife/AgentKeeper/issues/13) | M2 | エージェント共通化・役割別選択 | 0004, 0005 |
 | [0014](https://github.com/hatolife/AgentKeeper/issues/14) | M4 | OpenCode・GLM等の接続 | 0013 |
-
 | [0015](https://github.com/hatolife/AgentKeeper/issues/15) | M3 | 安全なFW成果物受け渡し | 0008, 0009 |
 
 進捗・再開位置の原本は各Issueとそのコメント。実装チケットは0012を待たず進める。
 
 ## 開発
 
-Go 1.23以上。CLIのタスク登録、状態永続化、自動継続、Codex Worker/Supervisor実行、独立検証、停止・再開を実装済み。実行方法は [LOCAL_RUN.md](docs/LOCAL_RUN.md)、検証結果は [TEST_RESULTS.md](docs/TEST_RESULTS.md) を参照。実Codex認証、GitHub自動連携、Discord、実機、Dockerの受入試験は未完了。
+Go 1.23以上。CLIのタスク登録、状態永続化、自動継続、Codex Worker/Supervisor実行、独立検証、停止・再開を実装済み。実行方法は [LOCAL_RUN.md](docs/LOCAL_RUN.md)、検証結果は [TEST_RESULTS.md](docs/TEST_RESULTS.md) を参照。Dockerの実コンテナ回帰試験とOpenCode実CLIのローカル固定応答API試験は成功。実クラウド認証、GitHub/Discord実接続、対象ホストと実機の受入は未完了。
 
 ~~~sh
 go test ./...

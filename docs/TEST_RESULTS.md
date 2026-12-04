@@ -78,3 +78,10 @@ Linux amd64の単体Controller、1秒ポーリング、5秒監視閾値、未登
 - Docker Composeビルド、非rootのWorker/Supervisor起動、Controllerの一時コンテナ実行、役割別セッションの保持、停止の永続化、両endpointコンテナの停止・強制再作成、再開と独立検証による完了: PASS。
 - 最終ログ: PASS: isolated fake agents, session resume, pause and container recreation.
 - 本番認証・実機は未使用。U9310実機のホスト再起動、systemd、自動復旧、実CLIサンドボックスの受入は #11 に残す。
+
+## 2026-12-04: #14/#15 追加実装の検証
+
+- OpenCode 2.4.3の実CLI引数互換性: PASS。https://github.com/hatolife/AgentKeeper/actions/runs/47255974051
+- main 912fe6b: ネットワークを遮断したDocker内で実OpenCode CLIとローカル固定応答APIを使い、初回・同一IDのresume・前回の会話を含むAPI要求・独立Supervisorの構造化結果を確認: PASS。https://github.com/hatolife/AgentKeeper/actions/runs/47256715831 （job 144785704955）。実クラウドモデル未使用。
+- main 641983c: FWのサイズ・SHA256・私有一時ファイル・操作ID・Unix socket受け渡し、過大入力とホストパス拒否、実コンテナの非root/CapEff/NoNewPrivs/ROマウント・役割別秘密/ソケット隔離、Go CI: PASS。https://github.com/hatolife/AgentKeeper/actions/runs/47256511768
+- 実クラウド認証、対象ホストのネットワーク/CLI固有の権限、安全な物理書込み、長期稼働は未検証。#11/#12の受入項目として記録する。

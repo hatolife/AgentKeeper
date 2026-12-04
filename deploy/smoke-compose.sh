@@ -33,7 +33,8 @@ cleanup() {
 }
 trap cleanup EXIT
 trap 'exit 1' HUP INT TERM
-for p in controller/state controller/profiles/worker controller/profiles/supervisor config trusted secrets project/repo project/trees sockets/worker sockets/supervisor worker/home supervisor/home; do mkdir -p "$AK_DATA_DIR/$p"; done
+sh "$repo/deploy/prepare-host.sh" "$AK_DATA_DIR"
+if sh "$repo/deploy/prepare-host.sh" "$AK_DATA_DIR"; then echo "Existing path was accepted" >&2; exit 1; fi
 mkdir "$AK_TOOLS_DIR"
 cp "$repo/configs/compose.example.json" "$AK_DATA_DIR/config/controller.json"
 sed -i 's/REPLACE_WITH_APPROVED_MODEL/smoke/g' "$AK_DATA_DIR/config/controller.json"
@@ -76,11 +77,13 @@ case " $* " in
 esac
 SH
 chmod 0755 "$AK_TOOLS_DIR/codex" "$AK_DATA_DIR/trusted/verify" "$AK_DATA_DIR/trusted/progress"
-git -C "$AK_DATA_DIR/project/repo" init -q
-git -C "$AK_DATA_DIR/project/repo" -c user.name=smoke -c user.email=smoke@example.invalid commit -q --allow-empty -m initial
+git -c safe.directory="$AK_DATA_DIR/project/repo" -C "$AK_DATA_DIR/project/repo" init -q
+git -c safe.directory="$AK_DATA_DIR/project/repo" -C "$AK_DATA_DIR/project/repo" -c user.name=smoke -c user.email=smoke@example.invalid commit -q --allow-empty -m initial
 printf "%s\n" synthetic-controller-secret >"$AK_DATA_DIR/secrets/controller-only"
 chmod 0600 "$AK_DATA_DIR/secrets/controller-only"
-chown -R 10000:10000 "$AK_DATA_DIR"
+chown -R 10000:10000 "$AK_DATA_DIR/project/repo"
+chown 10000:10000 "$AK_DATA_DIR/secrets/controller-only"
+sh "$repo/deploy/preflight.sh"
 compose build controller
 compose up -d --no-build worker supervisor
 wait_sockets() {
