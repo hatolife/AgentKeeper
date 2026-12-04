@@ -31,7 +31,7 @@ func (c Client) CheckSandbox(parent context.Context, role Role) error {
 	command := c.Command
 	if command == "" { command = "codex" }
 	// 固定コマンドだけを実行し、認証要求やモデル呼出しは行わない。
-	cmd := exec.CommandContext(ctx, command, "-c", `sandbox_mode="`+mode+`"`, "-c", `approval_policy="never"`, "sandbox", "linux", "--", "/bin/sh", "-eu", "-c", script)
+	cmd := exec.CommandContext(ctx, command, "-c", `sandbox_mode="`+mode+`"`, "-c", `approval_policy="never"`, "sandbox", "--", "/bin/sh", "-eu", "-c", script)
 	cmd.Dir = dir
 	cmd.Env = childEnv(c.Home)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid:true, Pdeathsig:syscall.SIGKILL}

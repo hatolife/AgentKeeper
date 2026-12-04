@@ -18,7 +18,7 @@ func TestCheckSandbox(t *testing.T) {
 		t.Run(tc.name,func(t *testing.T){
 			dir:=t.TempDir()
 			command:=filepath.Join(dir,"codex")
-			if err:=os.WriteFile(command,[]byte("#!/bin/sh\nset -eu\ncase \" $* \" in *' sandbox linux '*) ;; *) exit 9;; esac\n"+tc.script+"\n"),0700);err!=nil{t.Fatal(err)}
+			if err:=os.WriteFile(command,[]byte("#!/bin/sh\nset -eu\ncase \" $* \" in *' sandbox -- '*) ;; *) exit 9;; esac\n"+tc.script+"\n"),0700);err!=nil{t.Fatal(err)}
 			c:=Client{Command:command,Home:dir}
 			err:=c.CheckSandbox(context.Background(),tc.role)
 			if (err!=nil)!=tc.fail{t.Fatalf("unexpected result: %v",err)}

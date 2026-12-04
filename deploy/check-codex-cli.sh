@@ -23,8 +23,8 @@ fi
 
 # サンドボックスの起動失敗と書込み拒否を混同しないよう、内部で完了マーカーを出す。
 # /tmpはworkspace-writeで書込み可能になり得るため、テスト対象を作業領域に限定する。
-"$codex" -c 'sandbox_mode="workspace-write"' sandbox linux -- sh -eu -c 'printf worker > worker-marker; test "$(cat worker-marker)" = worker; printf "%s\n" WORKER_SANDBOX_PASS'
+"$codex" -c 'sandbox_mode="workspace-write"' sandbox -- sh -eu -c 'printf worker > worker-marker; test "$(cat worker-marker)" = worker; printf "%s\n" WORKER_SANDBOX_PASS'
 test "$(cat worker-marker)" = worker
-"$codex" -c 'sandbox_mode="read-only"' sandbox linux -- sh -eu -c 'test "$(cat worker-marker)" = worker; if (printf bad > supervisor-marker) 2>/dev/null; then exit 42; fi; printf "%s\n" SUPERVISOR_SANDBOX_PASS'
+"$codex" -c 'sandbox_mode="read-only"' sandbox -- sh -eu -c 'test "$(cat worker-marker)" = worker; if (printf bad > supervisor-marker) 2>/dev/null; then exit 42; fi; printf "%s\n" SUPERVISOR_SANDBOX_PASS'
 test ! -e supervisor-marker
 printf '%s\n' 'PASS: Codex native role sandbox policy.'
