@@ -51,7 +51,19 @@ exec 2>>"$CODEX_HOME/fixture.log"
 set -x
 cat >/dev/null
 test ! -r /var/lib/agentkeeper-native/controller/secrets/fixture
-test ! -S /var/run/docker.sock
+# InaccessiblePathsのダミーinodeはsocket型を維持する場合があるため、接続許可を直接確認する。
+test ! -w /var/run/docker.sock
+python3 - <<'PY'
+import socket
+try:
+    with socket.socket(socket.AF_UNIX) as s:
+        s.settimeout(1)
+        s.connect("/var/run/docker.sock")
+except OSError:
+    pass
+else:
+    raise SystemExit("unexpected Docker socket access")
+PY
 case " $* " in
 *' --sandbox read-only '*)
 	[ "$(cat stage)" = phase2 ]
@@ -107,7 +119,7 @@ JSON
 chown root:ak-native-controller "$etc/task.json"
 chmod 0640 "$etc/task.json"
 # systemdそのものとインストールされたunitを検証する。
-systemd-analyze verify /etc/systemd/system/agentkeeper-native-*.service
+sh "$repo/deploy/preflight-native.sh"
 mkdir /etc/systemd/system/agentkeeper-native-controller.service.d
 cat >/etc/systemd/system/agentkeeper-native-controller.service.d/fixture.conf <<EOF
 [Service]

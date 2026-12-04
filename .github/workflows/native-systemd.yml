@@ -5,6 +5,7 @@ on:
     paths:
       - 'deploy/native/**'
       - 'deploy/prepare-native.sh'
+      - 'deploy/preflight-native.sh'
       - 'deploy/test-native-systemd.sh'
       - 'configs/native.example.json'
       - 'cmd/**'
@@ -14,6 +15,7 @@ on:
     paths:
       - 'deploy/native/**'
       - 'deploy/prepare-native.sh'
+      - 'deploy/preflight-native.sh'
       - 'deploy/test-native-systemd.sh'
       - 'configs/native.example.json'
       - 'cmd/**'
