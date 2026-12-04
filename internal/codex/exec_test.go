@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 const testID = "0199a213-81c0-7800-8aa1-bbab2a035a53"
@@ -44,4 +45,21 @@ printf '%s\n' '{"type":"thread.started","thread_id":"`+testID+`"}' '{"type":"ite
 	c := Client{Command:script,Home:dir}
 	r, err := c.Run(context.Background(),Request{Role:Worker,Workspace:dir,SessionID:testID,Prompt:"test",Schema:[]byte("{}")})
 	if err != nil || r.Message != "{}" { t.Fatalf("fake cli: %+v %v",r,err) }
+}
+
+func TestCancellation(t *testing.T) {
+	dir := t.TempDir()
+	script := filepath.Join(dir,"codex-fake")
+	content := `#!/bin/sh
+printf '%s\n' '{"type":"thread.started","thread_id":"`+testID+`"}'
+sleep 30
+`
+	if err := os.WriteFile(script,[]byte(content),0700); err != nil { t.Fatal(err) }
+	ctx,cancel := context.WithCancel(context.Background())
+	defer cancel()
+	start := time.Now()
+	called := false
+	c := Client{Command:script,Home:dir,Timeout:3*time.Second}
+	_,err := c.Run(ctx,Request{Role:Worker,Workspace:dir,Prompt:"test",Schema:[]byte("{}"),OnSession:func(string)error { called = true; cancel(); return nil }})
+	if !called || err == nil || time.Since(start) > 5*time.Second { t.Fatalf("cancellation: called=%v err=%v duration=%v",called,err,time.Since(start)) }
 }
