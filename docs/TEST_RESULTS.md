@@ -120,3 +120,9 @@ main 71282ca、CI https://github.com/hatolife/AgentKeeper/actions/runs/472593370
 - ed83f4e: replace refs無効化、隠蔽indexフラグ拒否、GitHubトークンの秘密ファイル検証統合。CI PASS: https://github.com/hatolife/AgentKeeper/actions/runs/47272168190
 - 25e760b: claim直後・独立検証開始前の取消を検出。一般CI（test、vet、race、build、coverage、fuzz、fake耐久、実Docker fake回帰）PASS: https://github.com/hatolife/AgentKeeper/actions/runs/47272415938
 - 初期品質回帰の対象は上記と前回の短時間fake試験、状態遷移・結果不明操作・完了判定・セッション・導入/更新/復元手順のレビュー。実運用の安全性を保証する監査ではない。共有Git領域と検証コマンドを完全な不信コード実行境界にしないこと、認証情報のない独立環境でコミットを検証することは#11/#17の受入条件に残す。
+
+## 2026-12-04: #17 別UIDの実Codex隔離候補
+
+- 8337e7e: 使い捨てUbuntu runnerで役割別UID/私有HOME、Controllerの秘密ファイル読取り拒否、Supervisorの共有ファイル/ディレクトリ書込み拒否、実Codex 0.172.0の両役割起動を確認: PASS（https://github.com/hatolife/AgentKeeper/actions/runs/47272240518）。
+- ec7303f: 同時起動した実Codex endpointのソケットへのController接続と、Worker/Supervisor間の相互接続拒否を確認: PASS（https://github.com/hatolife/AgentKeeper/actions/runs/47272686857/job/144838850690）。実モデルを呼ばない不正version要求を使用。一般CIもPASS（https://github.com/hatolife/AgentKeeper/actions/runs/47272686861）。
+- 同じCodexの既定Docker内native sandboxは名前空間拒否でFAIL。互換性CI全体をPASS扱いしない。別UIDによる試験構成は本番採用未承認。systemdの追加隔離、実際の共有Git worktreeの権限、外部通信、認証、実ホストの復旧は未検証。

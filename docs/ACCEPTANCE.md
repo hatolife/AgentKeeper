@@ -10,6 +10,7 @@
 - [x] 新規専用領域の準備、既存領域拒否、preflightとDockerの連携。
 - [x] 実Codex 0.172.0のCLI起動・非対話引数（推論なし）。
 - [x] 実Codex native sandboxでWorker書込み・Supervisor書込み拒否、両endpoint起動（非特権Ubuntuホスト、推論なし）。
+- [x] 別UIDの実Codex起動、私有HOME・秘密・共有ファイル権限、同時起動endpointの役割別ソケット接続制限（使い捨てUbuntu CI）。
 - [ ] 実運用配置でのCodex native sandbox・役割別隔離（#17、既定CI Dockerでは名前空間拒否）。
 - [x] FWのハッシュ・サイズ・固定操作・ID照合・受け渡し（fake、実機なし）。
 

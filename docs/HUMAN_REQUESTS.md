@@ -30,3 +30,7 @@ Dockerを利用できる専用Linux試験機で、リポジトリ直下から管
 ## H12: ホスト初期設定の簡略化
 
 新規専用領域が存在しない場合のみ `sudo sh deploy/prepare-host.sh /var/lib/agentkeeper` を実行する。認証・モデル選択・インストール・実機操作は行わない。準備後は `deploy/preflight.sh` と [ACCEPTANCE.md](ACCEPTANCE.md) のB/C項目で確認する。進捗は #12 / #11 に記録する。
+
+## H13: Codex実運用配置の確認 (#17)
+
+対象Linux機で既定の非特権Composeと実Codexの起動前検査を確認する。成功すれば既定構成を採用できる。名前空間制約で失敗する場合は、別UID・役割別ソケット・Supervisor読取り専用を保つnative配置を管理者が評価・承認する。CIのfixtureでは起動と基本権限制限に成功済みだが、対象ホストの共有Git・systemd・実認証は未確認。特権化やサンドボックス無効化は行わない。実運用配置の決定・構築・受入の結果を#17/#11へ記録する。
