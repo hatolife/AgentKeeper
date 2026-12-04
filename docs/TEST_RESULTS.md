@@ -69,3 +69,12 @@ Linux amd64の単体Controller、1秒ポーリング、5秒監視閾値、未登
 - Supervisorの別セッションで独立検証を経て完了。元リポジトリの作業ツリーは変更されていない。
 
 結果: PASS。これは実行ファイル間の通信・再起動を検証したものであり、Dockerコンテナの再作成・実CLI認証・実機操作の成功を意味しない。Docker環境での再現手順は deploy/smoke-compose.sh。Docker未導入のため同スクリプトの実起動試験は未実施。
+
+## 2026-12-04: #9 実Docker Compose回帰試験
+
+対象 main 80acfaa、GitHub Actions Ubuntu runner。CIのtestとdocker-smokeジョブがともに成功。
+- 実行: https://github.com/hatolife/AgentKeeper/actions/runs/47255655111
+- Dockerジョブ: https://github.com/hatolife/AgentKeeper/actions/runs/47255655111/job/144782161601
+- Docker Composeビルド、非rootのWorker/Supervisor起動、Controllerの一時コンテナ実行、役割別セッションの保持、停止の永続化、両endpointコンテナの停止・強制再作成、再開と独立検証による完了: PASS。
+- 最終ログ: PASS: isolated fake agents, session resume, pause and container recreation.
+- 本番認証・実機は未使用。U9310実機のホスト再起動、systemd、自動復旧、実CLIサンドボックスの受入は #11 に残す。

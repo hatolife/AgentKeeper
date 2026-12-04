@@ -21,7 +21,7 @@ GitHubのActionsでCIを選び、Run workflowからmainを実行する。開発�
 
 ## H10: Docker再構築スモーク試験
 
-Dockerを利用できる専用Linux試験機で、リポジトリ直下から管理者として `sudo sh deploy/smoke-compose.sh` を実行する。一時ディレクトリ・fake Codex・専用Composeプロジェクトを利用し、本番の認証情報や状態を使わない。イメージのビルドにはネットワークが必要。PASSと実行ログを #9 に記録する。
+Dockerを利用できる専用Linux試験機で、リポジトリ直下から管理者として `sudo sh deploy/smoke-compose.sh` を実行する。一時ディレクトリ・fake Codex・専用Composeプロジェクトを利用し、本番の認証情報や状態を使わない。イメージのビルドにはネットワークが必要。GitHub Actions上で同試験はPASS済み。実運用ホストでの確認結果は #11 に記録する。
 
 ## H11: OpenCode等の任意バックエンド受入
 

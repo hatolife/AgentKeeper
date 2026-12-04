@@ -45,4 +45,4 @@ compose.hardware.yamlを追加した場合のみWorkerへ限定ソケットを�
 
 ## 試験
 deploy/smoke-compose.shは専用の一時ディレクトリ・専用Composeプロジェクト・fake CLIだけを使用し、セッション再開、pause保持、コンテナ再作成、独立検証を確認する。LinuxホストでDocker、Git、Python3を利用可能な管理者が明示的に実行する。実AI認証や実機は使わない。
-現開発環境にはDockerが存在しないため、実Compose起動試験、systemd起動、Codex/OpenCode実接続は未実施。#9/#11の受入試験で確認する。YAML/JSON構文、非root・マウント構成の静的確認、Goのfake試験を先行実施済み。
+GitHub ActionsのUbuntu runnerで実Docker Composeによるfakeスモーク試験が成功した（[実行結果](https://github.com/hatolife/AgentKeeper/actions/runs/47255655111)）。本番ホスト上のsystemd起動、Codex/OpenCode実接続・実CLI隔離は#11で受入確認する。
