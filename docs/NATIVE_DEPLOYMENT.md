@@ -62,3 +62,14 @@ sudo systemctl stop agentkeeper-native-worker agentkeeper-native-supervisor
 ## 検証
 
 `deploy/test-native-systemd.sh` は使い捨てCI runner専用。インストール・既存領域拒否・systemdサービス・Git worktree・模擬セッション再開・停止保持・独立レビュー・実Codex起動を検証する。実認証、実モデル、物理機器は使用しない。CI成功の確認前に本番利用可能とは扱わない。
+
+## Docker内の起動制約の調査方針
+
+既定Composeのcap_drop、no-new-privileges、seccomp、AppArmor等は変更しない。Docker公式資料では名前空間操作がcapabilityとseccompにより制限されること、UbuntuではAppArmorの非特権userns制約があり得ることが説明されている。対象ホストでの原因は診断なしに断定しない。
+
+- https://docs.docker.com/engine/security/seccomp/
+- https://docs.docker.com/engine/security/non-events/
+- https://docs.docker.com/engine/security/rootless/troubleshoot/
+- https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html
+
+`deploy/diagnose-codex-sandbox.sh` を非rootの対象環境（ホスト、または既定の隔離を維持したコンテナ）で実行すると、カーネル、名前空間上限、LSM、seccomp、capabilityとuserns試験結果を表示する。管理設定変更は行わない。特定のsyscall許可だけで安全性を保証できるわけではない。実Codex起動前検査が成功しない場合はnative候補へ進む。既定DockerのFAILを隠さない。
