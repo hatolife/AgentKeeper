@@ -77,3 +77,8 @@ sudo systemctl stop agentkeeper-native-worker agentkeeper-native-supervisor
 ## Hardware Agent接続（任意・管理者の明示許可）
 
 native用の `deploy/native/agentkeeper-native-hardware.service.example` と `deploy/native/worker-hardware.conf.example` を追加した。prepare-nativeはこれらをインストールしない。実機を扱うためのサービスアカウント、専用agentkeeper-hilグループ、固定操作と対象機器を管理者が設定してから、前者を /etc/systemd/system/agentkeeper-native-hardware.service、後者を /etc/systemd/system/agentkeeper-native-worker.service.d/hardware.conf に配置する。設定は /etc/agentkeeper-native-hardware/config.json（root管理、専用hardwareグループのみ読取り可能）。既存アカウント・サービスを無断変更しない。Workerだけに接続グループを追加し、ControllerとSupervisorには公開しない。実機アダプター、udev、DeviceAllowは機器の識別と安全確認後に設定する。既定DevicePolicy=closedを変更しない限り実USB機器の操作は許可されない。実機の代わりに/usr/bin/trueを登録した試験は可能。詳細は [HARDWARE_AGENT.md](HARDWARE_AGENT.md)。実CLIの内側から限定ソケットへ接続できるかも運用時に確認する。
+
+
+## 固定操作の利用
+
+CIでは実Codexの内部sandboxから直接のGit commit・HIL socket接続が拒否された。これらの制限を解除するのではなく、Worker endpointの限定機能としてGit commit（標準unitの明示フラグ）と任意HIL（管理者がdrop-inを選択した場合のみ）を提供する。詳細は [AGENT_BACKENDS.md](AGENT_BACKENDS.md) のWorker固定操作。独立検証・実機側許可は維持し、実AIへの接続時に同じ構造化要求と次ターンへの結果引継ぎを確認する。

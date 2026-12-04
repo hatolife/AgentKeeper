@@ -126,3 +126,16 @@ main 71282ca、CI https://github.com/hatolife/AgentKeeper/actions/runs/472593370
 - 8337e7e: 使い捨てUbuntu runnerで役割別UID/私有HOME、Controllerの秘密ファイル読取り拒否、Supervisorの共有ファイル/ディレクトリ書込み拒否、実Codex 0.172.0の両役割起動を確認: PASS（https://github.com/hatolife/AgentKeeper/actions/runs/47272240518）。
 - ec7303f: 同時起動した実Codex endpointのソケットへのController接続と、Worker/Supervisor間の相互接続拒否を確認: PASS（https://github.com/hatolife/AgentKeeper/actions/runs/47272686857/job/144838850690）。実モデルを呼ばない不正version要求を使用。一般CIもPASS（https://github.com/hatolife/AgentKeeper/actions/runs/47272686861）。
 - 同じCodexの既定Docker内native sandboxは名前空間拒否でFAIL。互換性CI全体をPASS扱いしない。別UIDによる試験構成は本番採用未承認。systemdの追加隔離、実際の共有Git worktreeの権限、外部通信、認証、実ホストの復旧は未検証。
+
+
+## 2026-12-04: #17 native systemd実装・CI受入
+
+- 8339211: 管理者が明示実行する新規導入、既存領域拒否、root管理の実行ファイル、preflight、役割別systemd unitを実装。Ubuntu CIの実systemdで共有Git commit、停止保持・同一session resume、独立レビュー、Controller強制終了後の再起動、実Codex 0.172.0両endpoint起動（推論なし）PASS: https://github.com/hatolife/AgentKeeper/actions/runs/47274821718/job/144845919585 。一般CI PASS: https://github.com/hatolife/AgentKeeper/actions/runs/47274821765
+- f02ed9e: 既定Dockerの制約を変更しない診断スクリプトと運用判断手順を追加。既定Dockerでの実Codex namespace生成拒否は残存。
+- 5c8283d: optional Hardware Agentのsystemd実起動・Worker固定fake操作・役割分離PASS: https://github.com/hatolife/AgentKeeper/actions/runs/47275272987
+- 05951c0: 実Codexの内部sandboxの追加診断でGit commitとHIL socket接続はDENIED（https://github.com/hatolife/AgentKeeper/actions/runs/47275430839/job/144847923253）。起動試験と操作能力は別。制限を緩めないため#18を実装。
+
+## 2026-12-04: #18 Worker固定操作
+
+- 732a405: 明示許可の固定Git/HIL操作、構造化要求検証、拒否試験、実systemd上のfake AIによる操作要求からcommit・HIL試験・セッション再開・独立レビューまでPASS: https://github.com/hatolife/AgentKeeper/actions/runs/47276465410/job/144851303708 。一般Go/Docker CI PASS: https://github.com/hatolife/AgentKeeper/actions/runs/47276465405
+- 実Codex内部sandboxの直接操作は引き続き拒否。Workerサービスの固定機能を用いる。実モデルに固定要求を生成させる試験、実運用ホスト固有の検査、実機・長期稼働は#11に残す。

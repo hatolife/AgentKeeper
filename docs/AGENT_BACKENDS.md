@@ -38,3 +38,20 @@ Supervisorのmessageは action/instruction/reason。sessionイベントは一度
 起動前の接続失敗等について、信頼済みブリッジは最初のイベントとして `{"type":"not_started"}` を返せる。処理を開始していないことが確実な場合に限定する。セッションや活動イベント後には許可しない。結果不明を安全な再試行に変換しないこと。
 
 Controllerは構造化応答の必須キー、型、重複、null、未知キーを検査し、確定したセッションIDと最終結果が一致しない場合に成功扱いしない。not_startedは単独イベントで正常終了した場合に限って開始前失敗とする。後続イベントや異常終了がある場合は結果不明として処理する。
+
+
+## Workerの固定操作（#18）
+
+Codexの内部sandboxがGitメタデータへの書込みやUnix socket接続を拒否する場合は、その制限を変更せず、管理者が許可した固定操作をagent-endpointに要求する。Workerの最終結果を厳密に検証し、outcome=operation_required、recommendationを以下のJSON文字列として解釈する。
+
+| kind | 必須キー（kind以外） | 条件 |
+|---|---|---|
+| git_commit | paths（相対ファイル配列）, message | -allow-git-commit、専用project/repoと一致するtask worktree、空の既存stage。指定ファイルのみ。pushなし |
+| hardware_execute | id, device, action, artifact | 管理者固定socket、登録済みHardware Agentの機器/操作。artifactはflash時の相対ファイルまたは空文字 |
+| hardware_status | id | 同じ操作IDの照会のみ |
+
+未知・重複キー、null、任意コマンド、絶対パス、親参照、symlinkのartifactは拒否する。Gitは固定の実行ファイル・引数、フック・外部設定無効化、filter/include等の設定拒否を使う。シェルスクリプト・任意のCLI引数・Git pushはこの仕組みでは実行しない。Git共通領域は信頼済み単一プロジェクトでのみ共有し、並行して不信コードを同じUIDで実行しない。署名が必須、外部filter、特殊Git設定など固定commitが対応しないリポジトリは保留して管理者が検討する。
+
+HILは8MiB以下の通常ファイルをsymlinkを辿らず読取り、内容とSHA256を固定socketへ送る。実行許可・サイズ・ハッシュ・操作IDの永続記録はHardware Agent側でも検証する。結果不明時に新しいIDで再実行しない。成功結果はcontinue、失敗・不明はdecision_requiredへ変換する。操作結果は次ターンに引き継ぐ未信頼データであり、完了には引き続きSupervisorと独立検証が必要。
+
+Worker専用の固定操作は標準のnative/Compose設定でGit commitを明示許可する。HILは別途管理者がオプション設定を選んだ場合だけ利用できる。Supervisorには操作を設定しない。単独CLI実行では固定操作を実行しない。実モデルの応答生成と安全な実機操作は#11で別途確認する。
