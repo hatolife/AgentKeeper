@@ -73,6 +73,20 @@ func (a Adapter) invoke(ctx context.Context, task state.Task, role Role, prompt,
 	task.WorkerProfile, task.SupervisorProfile = "", ""
 	task.SessionHistory = nil
 	task.Workspace = ""
+	var dependencyCommits []string
+	if task.SourceIssue>0 {
+		st,err:=a.Store.Snapshot()
+		if err!=nil{return Result{},err}
+		for _,id:=range task.Dependencies {
+			dep:=st.Tasks[id]
+			if dep.SourceIssue>0 && dep.Status==state.Completed && dep.VerifiedCommit!="" { dependencyCommits=append(dependencyCommits,dep.VerifiedCommit) }
+		}
+	}
+	if len(dependencyCommits)>0 {
+		data,err:=json.Marshal(dependencyCommits)
+		if err!=nil{return Result{},err}
+		prompt+="\n依存タスクの検証済みコミット: "+string(data)+"。Workerは対象専用ブランチに必要な依存コミットを取り込み、競合を解消して検証してください。Supervisorは取り込みを確認してください。mainや他の作業ブランチを変更しないでください。"
+	}
 	data, err := json.Marshal(task)
 	if err != nil { return Result{},err }
 	return a.Transport.Run(ctx,Request{

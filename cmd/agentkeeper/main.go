@@ -153,10 +153,6 @@ func serve(ctx context.Context,cfg config.Config,store *state.Store,o options)er
 		}
 	}
 	var source *githubtasks.Source
-	if cfg.GitHub != nil {
-		source,err=githubSource(ctx,*cfg.GitHub,dir,roots)
-		if err!=nil{source=nil;log.Print("GitHub source disabled: check repository and private token file")}
-	}
 	worker,workerHome,err := makeAdapter(cfg,cfg.WorkerAgent,o.codexHome,dir,store,workspace,roots[1:]...)
 	if err != nil { return err }
 	supervisor,supervisorHome,err := makeAdapter(cfg,cfg.SupervisorAgent,o.codexHome,dir,store,workspace,roots[1:]...)
@@ -174,11 +170,12 @@ func serve(ctx context.Context,cfg config.Config,store *state.Store,o options)er
 	var nextPoll,nextPublish time.Time
 	e.Eligible=func(t state.Task)bool{return t.SourceIssue==0 || eligible[t.ID]}
 	for {
-		if source!=nil && !time.Now().Before(nextPoll){
+		if cfg.GitHub!=nil && !time.Now().Before(nextPoll){
 			pollCtx,cancel:=context.WithTimeout(ctx,30*time.Second)
-			eligible,err=source.Sync(pollCtx,store,time.Now())
+			source,err=githubSource(pollCtx,*cfg.GitHub,dir,roots)
+			if err==nil{eligible,err=source.Sync(pollCtx,store,time.Now())}
 			cancel()
-			if err!=nil{eligible=nil;log.Printf("GitHub sync unavailable: %v",err)}
+			if err!=nil{source=nil;eligible=nil;log.Print("GitHub sync unavailable; will retry")}
 			nextPoll=time.Now().Add(time.Duration(cfg.PollSeconds)*time.Second)
 		}
 		if source!=nil && !time.Now().Before(nextPublish){

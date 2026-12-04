@@ -35,6 +35,8 @@ func (s Settings) Validate() error {
 	return nil
 }
 
+var errNoChange = fmt.Errorf("no GitHub state change")
+
 type Source struct {
 	Settings Settings
 	Token string
@@ -140,13 +142,15 @@ func (s *Source) Sync(ctx context.Context,store *state.Store,now time.Time) (map
 	if err!=nil { return nil,err }
 	eligible:=make(map[string]bool,len(tasks))
 	err=store.Update(func(st *state.State)error{
+		changed:=false
 		for _, task:=range tasks {
 			old,ok:=st.Tasks[task.ID]
-			if !ok { if err:=st.Add(task,now);err!=nil{return err}; eligible[task.ID]=true; continue }
+			if !ok { if err:=st.Add(task,now);err!=nil{return err}; eligible[task.ID]=true; changed=true; continue }
 			if old.SourceRepository==task.SourceRepository && old.SourceIssue==task.SourceIssue && old.SourceRevision==task.SourceRevision { eligible[task.ID]=true }
 		}
+		if !changed{return errNoChange}
 		return nil
 	})
-	if err!=nil{return nil,err}
+	if err!=nil && err!=errNoChange{return nil,err}
 	return eligible,nil
 }

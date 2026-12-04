@@ -22,6 +22,12 @@ func(c publicationChecks) Verify(ctx context.Context,t state.Task)(bool,string,e
 	if t.SourceIssue==0{return c.Commands.Verify(ctx,t)}
 	dir,err:=c.Workspace(t)
 	if err!=nil{return false,"workspace unavailable",nil}
+	st,err:=c.store.Snapshot()
+	if err!=nil{return false,"",err}
+	for _,id:=range t.Dependencies{
+		dep:=st.Tasks[id]
+		if dep.SourceIssue>0 && (dep.Status!=state.Completed || !githubtasks.IncludesRevision(ctx,dir,dep.VerifiedCommit)){return false,"dependency commit is not included: "+id,nil}
+	}
 	before,err:=githubtasks.CleanRevision(ctx,dir,t.ID)
 	if err!=nil{return false,"commit task changes before verification",nil}
 	ok,detail,err:=c.Commands.Verify(ctx,t)

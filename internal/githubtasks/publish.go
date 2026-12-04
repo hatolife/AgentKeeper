@@ -102,19 +102,32 @@ func(s *Source) PushVerified(ctx context.Context,t state.Task)error{
 	root,err:=os.MkdirTemp("","agentkeeper-publish-")
 	if err!=nil{return err}
 	defer os.RemoveAll(root)
-	bundle:=filepath.Join(root,"verified.bundle")
-	branch:=Branch(t.ID)
-	ref:="refs/heads/"+branch
-	if _,err:=gitOutput(ctx,t.Workspace,nil,"bundle","create",bundle,ref);err!=nil{return err}
-	bare:=filepath.Join(root,"repo.git")
-	if _,err:=gitOutput(ctx,root,nil,"init","--bare",bare);err!=nil{return err}
-	if _,err:=gitOutput(ctx,bare,nil,"fetch","--no-tags","--",bundle,ref+":"+ref);err!=nil{return err}
-	copied,err:=gitOutput(ctx,bare,nil,"rev-parse",ref)
-	if err!=nil || copied!=sha{return fmt.Errorf("bundled commit did not match verification")}
+	bare,ref,err:=prepareBundle(ctx,root,t,sha)
+	if err!=nil{return err}
 	header:="Authorization: Basic "+base64.StdEncoding.EncodeToString([]byte("x-access-token:"+s.Token))
 	env:=[]string{"GIT_CONFIG_COUNT=2","GIT_CONFIG_KEY_0=http.extraHeader","GIT_CONFIG_VALUE_0="+header,"GIT_CONFIG_KEY_1=http.followRedirects","GIT_CONFIG_VALUE_1=false"}
 	_,err=gitOutput(ctx,bare,env,"push","--no-verify","--","https://github.com/"+s.Settings.Repository+".git",sha+":"+ref)
 	return err
+}
+
+// prepareBundleは検証済みのコミットだけを一時リポジトリに取り込む。
+func prepareBundle(ctx context.Context,root string,t state.Task,sha string)(string,string,error){
+	bundle:=filepath.Join(root,"verified.bundle")
+	ref:="refs/heads/"+Branch(t.ID)
+	if _,err:=gitOutput(ctx,t.Workspace,nil,"bundle","create",bundle,ref);err!=nil{return "","",err}
+	bare:=filepath.Join(root,"repo.git")
+	if _,err:=gitOutput(ctx,root,nil,"init","--bare",bare);err!=nil{return "","",err}
+	if _,err:=gitOutput(ctx,bare,nil,"fetch","--no-tags","--",bundle,ref+":"+ref);err!=nil{return "","",err}
+	copied,err:=gitOutput(ctx,bare,nil,"rev-parse",ref)
+	if err!=nil || copied!=sha{return "","",fmt.Errorf("bundled commit did not match verification")}
+	return bare,ref,nil
+}
+
+// IncludesRevisionは依存成果物のコミットが現在のHEADに含まれることを検査する。
+func IncludesRevision(ctx context.Context,dir,sha string)bool{
+	if !commitPattern.MatchString(sha){return false}
+	_,err:=gitOutput(ctx,dir,nil,"merge-base","--is-ancestor",sha,"HEAD")
+	return err==nil
 }
 
 // gitOutputはグローバル設定・環境変数・対話認証を継承せず、エラー出力を公開しない。
