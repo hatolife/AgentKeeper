@@ -48,7 +48,7 @@ func TestRunResume(t *testing.T) {
 	bin := filepath.Join(binDir,"opencode")
 	script := `#!/bin/sh
 set -eu
-[ "$*" = 'run --format json --agent agentkeeper-worker --model example/example-model --session ses_123' ]
+[ "$*" = 'run --standalone --format json --agent agentkeeper-worker --model example/example-model --session ses_123' ]
 [ "$OPENCODE_DISABLE_PROJECT_CONFIG" = 1 ]
 [ "$OPENCODE_DISABLE_CLAUDE_CODE" = 1 ]
 [ -z "${GITHUB_TOKEN:-}" ]

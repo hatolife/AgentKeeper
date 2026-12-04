@@ -69,7 +69,7 @@ func run(ctx context.Context, input io.Reader, output io.Writer) error {
 	if err != nil { return err }
 	rel, err := filepath.Rel(workspace, bin)
 	if err != nil || (rel != ".." && !strings.HasPrefix(rel, ".."+string(os.PathSeparator))) { return errors.New("opencode executable must be outside workspace") }
-	args := []string{"run", "--format", "json", "--agent", "agentkeeper-"+r.Role, "--model", r.Provider+"/"+r.Model}
+	args := []string{"run", "--standalone", "--format", "json", "--agent", "agentkeeper-"+r.Role, "--model", r.Provider+"/"+r.Model}
 	if r.SessionID != "" { args = append(args, "--session", r.SessionID) }
 	cmd := exec.CommandContext(ctx, bin, args...)
 	cmd.Dir = workspace

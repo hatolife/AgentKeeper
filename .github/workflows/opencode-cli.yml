@@ -1,0 +1,36 @@
+name: OpenCode CLI compatibility
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'cmd/opencode-bridge/**'
+      - 'configs/opencode/**'
+      - 'deploy/check-opencode-cli.sh'
+      - '.github/workflows/opencode-cli.yml'
+  pull_request:
+    paths:
+      - 'cmd/opencode-bridge/**'
+      - 'configs/opencode/**'
+      - 'deploy/check-opencode-cli.sh'
+      - '.github/workflows/opencode-cli.yml'
+permissions:
+  contents: read
+jobs:
+  cli:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install pinned official CLI
+        run: npm install --prefix "$RUNNER_TEMP/ak-opencode" --no-audit --no-fund @opencode/cli@2.4.3
+      - name: Check CLI without credentials or inference
+        run: |
+          export PATH="$RUNNER_TEMP/ak-opencode/node_modules/.bin:$PATH"
+          export HOME="$(mktemp -d)"
+          export XDG_CONFIG_HOME="$HOME/config" XDG_DATA_HOME="$HOME/data" XDG_STATE_HOME="$HOME/state" XDG_CACHE_HOME="$HOME/cache"
+          sh deploy/check-opencode-cli.sh
