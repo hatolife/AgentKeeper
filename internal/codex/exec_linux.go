@@ -14,34 +14,24 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/hatolife/AgentKeeper/internal/agent"
 )
 
-type Role string
+// 既存のCodexアダプター利用者との互換性を維持する。
+type Role = agent.Role
 const (
-	Worker Role = "worker"
-	Supervisor Role = "supervisor"
+	Worker = agent.Worker
+	Supervisor = agent.Supervisor
 )
-
-type Request struct {
-	Role Role
-	Workspace string
-	SessionID string
-	Prompt string
-	Schema []byte
-	OnSession func(string) error
-	OnActivity func(string)
-}
-
-type Result struct {
-	SessionID string
-	Message string
-}
-
-type Transport interface { Run(context.Context, Request) (Result, error) }
+type Request = agent.Request
+type Result = agent.Result
+type Transport = agent.Transport
 
 type Client struct {
 	Command string
 	Home string
+	Model string
 	Timeout time.Duration
 }
 
@@ -73,6 +63,7 @@ func (c Client) Run(ctx context.Context, req Request) (Result, error) {
 	command := c.Command
 	if command == "" { command = "codex" }
 	args := []string{"exec", "--json", "--color", "never", "--sandbox", sandbox, "-C", req.Workspace, "--ignore-user-config", "-c", `forced_login_method="chatgpt"`, "-c", `model_provider="openai"`, "-c", `approval_policy="never"`, "--output-schema", schema}
+	if c.Model != "" { args = append(args, "--model", c.Model) }
 	if req.SessionID != "" { args = append(args, "resume", req.SessionID) }
 	args = append(args, "-")
 	cmd := exec.CommandContext(ctx, command, args...)

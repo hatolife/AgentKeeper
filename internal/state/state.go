@@ -41,6 +41,8 @@ type Task struct {
 	UncertainOperation string `json:"uncertain_operation,omitempty"`
 	WorkerSession string `json:"worker_session,omitempty"`
 	SupervisorSession string `json:"supervisor_session,omitempty"`
+	WorkerProfile string `json:"worker_profile,omitempty"`
+	SupervisorProfile string `json:"supervisor_profile,omitempty"`
 	LastReport string `json:"last_report,omitempty"`
 	LastError string `json:"last_error,omitempty"`
 	ReviewReason string `json:"review_reason,omitempty"`

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 )
 
@@ -15,6 +16,8 @@ type Config struct {
 	StallSeconds int `json:"stall_seconds"`
 	MaxAttempts int `json:"max_attempts"`
 	CodexCommand string `json:"codex_command"`
+	WorkerAgent *AgentProfile `json:"worker_agent,omitempty"`
+	SupervisorAgent *AgentProfile `json:"supervisor_agent,omitempty"`
 }
 
 // Defaultは軽量な常駐動作の初期値を返す。
@@ -46,5 +49,28 @@ func (c Config) Validate() error {
 	if c.PollSeconds < 1 || c.PollSeconds > 3600 { return fmt.Errorf("poll_seconds must be 1..3600") }
 	if c.StallSeconds < c.PollSeconds || c.StallSeconds > 86400 { return fmt.Errorf("stall_seconds must be poll_seconds..86400") }
 	if c.MaxAttempts < 1 || c.MaxAttempts > 100 { return fmt.Errorf("max_attempts must be 1..100") }
+	for _, p := range []*AgentProfile{c.WorkerAgent,c.SupervisorAgent} { if p != nil { if err := p.Validate(); err != nil { return err } } }
+	return nil
+}
+
+type AgentProfile struct {
+	Driver string `json:"driver"`
+	Command string `json:"command,omitempty"`
+	Home string `json:"home,omitempty"`
+	Provider string `json:"provider,omitempty"`
+	Model string `json:"model,omitempty"`
+}
+
+// Validateは管理者が明示した実行設定だけを受理する。
+func (p AgentProfile) Validate() error {
+	switch p.Driver {
+	case "codex":
+		if p.Provider != "" && p.Provider != "openai" { return fmt.Errorf("codex driver requires openai provider") }
+		if p.Home != "" && !filepath.IsAbs(p.Home) { return fmt.Errorf("agent home must be absolute") }
+	case "command":
+		if !filepath.IsAbs(p.Command) || !filepath.IsAbs(p.Home) || strings.TrimSpace(p.Provider) == "" || strings.TrimSpace(p.Model) == "" { return fmt.Errorf("command agent requires absolute command/home and explicit provider/model") }
+	default:
+		return fmt.Errorf("unknown agent driver: %s",p.Driver)
+	}
 	return nil
 }
