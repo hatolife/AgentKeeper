@@ -43,6 +43,8 @@ type Decision struct {
 	Reason string `json:"reason"`
 }
 
+var ErrHandoffRequired = errors.New("explicit agent handoff required")
+
 type Worker interface { Run(context.Context, state.Task) (WorkerResult, error) }
 type Supervisor interface { Review(context.Context, state.Task) (Decision, error) }
 
@@ -182,8 +184,14 @@ func (e *Engine) review(ctx context.Context, task state.Task) error {
 // failedは結果不明のWorker操作を直接再試行せず、照合に回す。
 func (e *Engine) failed(task state.Task, cause error, worker bool) error {
 	return e.resolve(task, func(t *state.Task) error {
-		t.Failures++
 		t.LastError = cause.Error()
+		if errors.Is(cause, ErrHandoffRequired) {
+			t.Status = state.WaitHuman
+			t.ReviewReason = cause.Error()
+			t.RetryAt = time.Time{}
+			return nil
+		}
+		t.Failures++
 		if worker && t.UncertainOperation == "" { t.UncertainOperation = t.OperationID }
 		t.Status = state.Review
 		if t.UncertainOperation != "" { t.Status = state.Reconcile }

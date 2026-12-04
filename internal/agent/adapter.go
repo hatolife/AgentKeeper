@@ -49,8 +49,6 @@ func (a Adapter) Review(ctx context.Context, task state.Task) (engine.Decision,e
 
 func (a Adapter) invoke(ctx context.Context, task state.Task, role Role, prompt,schema string) (Result,error) {
 	if a.Transport == nil || a.Store == nil || a.Workspace == nil { return Result{},fmt.Errorf("agent adapter dependencies required") }
-	dir, err := a.Workspace(task)
-	if err != nil { return Result{},err }
 	session := task.WorkerSession
 	if role == Supervisor { session = task.SupervisorSession }
 	if a.ProfileID != "" {
@@ -63,6 +61,8 @@ func (a Adapter) invoke(ctx context.Context, task state.Task, role Role, prompt,
 			return nil
 		}); err != nil { return Result{},err }
 	}
+	dir, err := a.Workspace(task)
+	if err != nil { return Result{},err }
 	// セッションIDと実行プロファイルは他のモデルへの指示に含めない。
 	task.WorkerSession, task.SupervisorSession = "", ""
 	task.WorkerProfile, task.SupervisorProfile = "", ""
@@ -98,7 +98,7 @@ func decode(text string, target any) error {
 func CheckProfile(task state.Task, role Role, profile string, allowLegacy bool) error {
 	id, session := task.WorkerProfile, task.WorkerSession
 	if role == Supervisor { id, session = task.SupervisorProfile, task.SupervisorSession }
-	if id != "" && id != profile { return fmt.Errorf("task %s: %s agent profile changed; explicit handoff required",task.ID,role) }
-	if id == "" && session != "" && !allowLegacy { return fmt.Errorf("task %s: legacy %s session cannot be reused by this agent",task.ID,role) }
+	if id != "" && id != profile { return fmt.Errorf("%w: task %s: %s agent profile changed",engine.ErrHandoffRequired,task.ID,role) }
+	if id == "" && session != "" && !allowLegacy { return fmt.Errorf("%w: task %s: legacy %s session cannot be reused by this agent",engine.ErrHandoffRequired,task.ID,role) }
 	return nil
 }

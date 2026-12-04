@@ -24,7 +24,7 @@ AgentKeeperの継続制御、レビュー、状態機械、実機操作は特定
 agentkeeper -config config.local.json -mode handoff -task-id example-1 -role worker -instruction '新しいエージェントへの情報送信を許可。直近の報告とGit差分から継続。'
 ~~~
 
-以前のセッションIDとプロファイルはローカルの履歴に保存され、新しいエージェントには送信しない。目的、完了条件、報告、再開指示は維持する。結果不明の操作があるタスクは先に照合する。未完了タスクのプロファイル不一致は実行を拒否し、別のタスクの処理を妨げないようエンジン側で保留を扱う。
+以前のセッションIDとプロファイルはローカルの履歴に保存され、新しいエージェントには送信しない。目的、完了条件、報告、再開指示は維持する。結果不明の操作があるタスクは先に照合する。未完了タスクのプロファイル不一致は実行前に拒否し、WAIT_HUMANへ移行して他タスクを継続する。handoff後に -mode retry -task-id ID で再投入する。
 
 ## 外部CLIプロトコル v1
 stdin は1行のJSONオブジェクト (version, role, workspace, session_id, provider, model, prompt, schema)。stdout は次のJSONL。stderrは公開ログに転送しない。

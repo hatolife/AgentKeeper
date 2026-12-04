@@ -95,3 +95,19 @@ func TestUnverifiedCompletion(t *testing.T) {
 	step(t,e)
 	taskStatus(t,e,"a",state.Queued)
 }
+
+func TestHandoffDoesNotMarkUncertainOrStopOtherTasks(t *testing.T) {
+	e := makeEngine(t,workerFunc(func(_ context.Context,task state.Task)(WorkerResult,error){
+		if task.ID=="a" { return WorkerResult{},ErrHandoffRequired }
+		return WorkerResult{Outcome:ReportedComplete},nil
+	}),supervisorFunc(func(context.Context,state.Task)(Decision,error){
+		return Decision{Action:Accept,Reason:"verified"},nil
+	}),checks{verify:true})
+	step(t,e)
+	taskStatus(t,e,"a",state.WaitHuman)
+	st,err := e.Store.Snapshot()
+	if err!=nil || st.Tasks["a"].UncertainOperation!="" { t.Fatalf("unexpected uncertainty: %+v %v",st,err) }
+	step(t,e)
+	step(t,e)
+	taskStatus(t,e,"b",state.Completed)
+}
