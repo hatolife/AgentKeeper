@@ -14,9 +14,13 @@ tmp=$(mktemp -d)
 for p in "$root" "$opt" "$etc" /run/agentkeeper-agents; do
 	[ ! -e "$p" ] && [ ! -L "$p" ] || exit 1
 done
+if getent group ak-native-project >/dev/null; then exit 1; fi
 for role in controller worker supervisor; do
 	if getent passwd "ak-native-$role" >/dev/null || getent group "ak-native-$role" >/dev/null; then exit 1; fi
-	[ ! -e "/etc/systemd/system/agentkeeper-native-$role.service" ] || exit 1
+	for dir in /etc/systemd/system /usr/lib/systemd/system /lib/systemd/system; do
+		[ ! -e "$dir/agentkeeper-native-$role.service" ] && [ ! -L "$dir/agentkeeper-native-$role.service" ] || exit 1
+	done
+	[ ! -e "/etc/systemd/system/agentkeeper-native-$role.service.d" ] || exit 1
 done
 cleanup(){
 	status=$?
@@ -164,6 +168,24 @@ check false review
 step
 check false completed
 printf '%s\n' 'PASS: installed native systemd units, shared Git commits, pause, restart, session resume and independent review.'
+# 通常の常駐unitでプロセス強制終了からの自動復旧と停止状態を確認する。
+rm /etc/systemd/system/agentkeeper-native-controller.service.d/fixture.conf
+systemctl daemon-reload
+call -mode pause
+systemctl start agentkeeper-native-controller
+old=$(systemctl show -p MainPID --value agentkeeper-native-controller)
+test "$old" -gt 0
+systemctl kill --kill-whom=main --signal=SIGKILL agentkeeper-native-controller
+i=0
+while :; do
+	new=$(systemctl show -p MainPID --value agentkeeper-native-controller)
+	if [ "$new" -gt 0 ] && [ "$new" != "$old" ] && systemctl is-active --quiet agentkeeper-native-controller; then break; fi
+	i=$((i+1)); [ "$i" -lt 35 ] || exit 1; sleep 1
+done
+check true completed
+systemctl stop agentkeeper-native-controller
+check true completed
+printf '%s\n' 'PASS: controller crash recovery preserves completed task and explicit pause.'
 # 同じunitで実Codexを起動する。認証なし、推論なし、Controller停止中。
 systemctl stop agentkeeper-native-controller agentkeeper-native-worker agentkeeper-native-supervisor
 install -m 0755 "$realcodex" "$opt/tools/codex"

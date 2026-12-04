@@ -2,8 +2,7 @@
 Description=AgentKeeper native controller
 Wants=network-online.target agentkeeper-native-worker.service agentkeeper-native-supervisor.service
 After=network-online.target agentkeeper-native-worker.service agentkeeper-native-supervisor.service
-StartLimitIntervalSec=120
-StartLimitBurst=5
+StartLimitIntervalSec=0
 
 [Service]
 Type=simple
@@ -20,7 +19,7 @@ ProtectControlGroups=yes
 ProtectProc=invisible
 InaccessiblePaths=-/run/docker.sock -/run/containerd/containerd.sock -/run/podman/podman.sock
 Restart=on-failure
-RestartSec=5s
+RestartSec=15s
 TimeoutStopSec=60s
 KillMode=control-group
 User=ak-native-controller
