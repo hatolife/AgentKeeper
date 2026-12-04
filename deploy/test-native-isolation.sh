@@ -9,8 +9,13 @@ root=$(mktemp -d /var/tmp/agentkeeper-native.XXXXXX)
 worker=akw$$
 supervisor=aks$$
 controller=akc$$
-group=akg$$
+group=akg$
+workerpid=
+supervisorpid=
 cleanup(){
+	for pid in "$workerpid" "$supervisorpid"; do
+		if [ -n "$pid" ]; then kill "$pid" 2>/dev/null || :; wait "$pid" 2>/dev/null || :; fi
+	done
 	for u in "$worker" "$supervisor" "$controller"; do
 		if id "$u" >/dev/null 2>&1; then userdel "$u" || :; fi
 	done
@@ -57,3 +62,44 @@ for u in "$worker" "$supervisor"; do
 	runuser -u "$u" -g "$group" -- env -i PATH=/usr/bin:/bin HOME="$root/$u" AK_CODEX_TEST_ROOT="$root/$u" LANG=C.UTF-8 sh "$root/check.sh" "$root/endpoint" "$root/codex"
 done
 printf '%s\n' 'PASS: native fixture separate UIDs, private homes, controller secret, read-only shared workspace and real Codex startup.'
+
+# 実endpointを別UIDで同時起動し、役割別ソケットに対するアクセス制御を確認する。
+mkdir -m 0755 "$root/sockets"
+install -d -o "$worker" -g "$worker" -m 0750 "$root/sockets/worker"
+install -d -o "$supervisor" -g "$supervisor" -m 0750 "$root/sockets/supervisor"
+runuser -u "$worker" -g "$worker" -G "$group" -- env -i PATH=/usr/bin:/bin HOME="$root/$worker" LANG=C.UTF-8 "$root/endpoint" -role worker -provider openai -model smoke -workspace-root "$root/work" -home "$root/$worker" -command "$root/codex" -socket "$root/sockets/worker/control.sock" >"$root/worker.log" 2>&1 &
+workerpid=$!
+runuser -u "$supervisor" -g "$supervisor" -G "$group" -- env -i PATH=/usr/bin:/bin HOME="$root/$supervisor" LANG=C.UTF-8 "$root/endpoint" -role supervisor -provider openai -model smoke -workspace-root "$root/work" -home "$root/$supervisor" -command "$root/codex" -socket "$root/sockets/supervisor/control.sock" >"$root/supervisor.log" 2>&1 &
+supervisorpid=$!
+i=0
+while [ ! -S "$root/sockets/worker/control.sock" ] || [ ! -S "$root/sockets/supervisor/control.sock" ]; do
+	if ! kill -0 "$workerpid" || ! kill -0 "$supervisorpid" || [ "$i" -ge 30 ]; then
+		cat "$root/worker.log" "$root/supervisor.log" >&2
+		exit 1
+	fi
+	i=$((i+1))
+	sleep 1
+done
+cat > "$root/socket-test.py" <<'PY'
+import json
+import socket
+import sys
+
+with socket.socket(socket.AF_UNIX) as conn:
+    conn.settimeout(3)
+    try:
+        conn.connect(sys.argv[1])
+    except PermissionError:
+        assert sys.argv[2] == "deny"
+    else:
+        assert sys.argv[2] == "allow"
+        # 不正なversionを送ることで実モデルを呼ばずにendpointの応答を確認する。
+        conn.sendall(b'{"version":0}\n')
+        assert json.loads(conn.makefile("rb").readline())["type"] == "not_started"
+PY
+chmod 0644 "$root/socket-test.py"
+runuser -u "$controller" -g "$worker" -G "$supervisor" -- python3 "$root/socket-test.py" "$root/sockets/worker/control.sock" allow
+runuser -u "$controller" -g "$supervisor" -G "$worker" -- python3 "$root/socket-test.py" "$root/sockets/supervisor/control.sock" allow
+runuser -u "$worker" -g "$worker" -G "$group" -- python3 "$root/socket-test.py" "$root/sockets/supervisor/control.sock" deny
+runuser -u "$supervisor" -g "$supervisor" -G "$group" -- python3 "$root/socket-test.py" "$root/sockets/worker/control.sock" deny
+printf '%s\n' 'PASS: concurrent real native endpoints, authorized controller socket access and denied cross-role access.'
