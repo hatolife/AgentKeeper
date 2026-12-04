@@ -59,6 +59,7 @@ type AgentProfile struct {
 	Home string `json:"home,omitempty"`
 	Provider string `json:"provider,omitempty"`
 	Model string `json:"model,omitempty"`
+	IsolationConfigured bool `json:"isolation_configured,omitempty"`
 }
 
 // Validateは管理者が明示した実行設定だけを受理する。
@@ -68,6 +69,7 @@ func (p AgentProfile) Validate() error {
 		if p.Provider != "" && p.Provider != "openai" { return fmt.Errorf("codex driver requires openai provider") }
 		if p.Home != "" && !filepath.IsAbs(p.Home) { return fmt.Errorf("agent home must be absolute") }
 	case "command":
+		if !p.IsolationConfigured { return fmt.Errorf("command agent requires administrator-configured OS isolation") }
 		if !filepath.IsAbs(p.Command) || !filepath.IsAbs(p.Home) || strings.TrimSpace(p.Provider) == "" || strings.TrimSpace(p.Model) == "" { return fmt.Errorf("command agent requires absolute command/home and explicit provider/model") }
 	default:
 		return fmt.Errorf("unknown agent driver: %s",p.Driver)

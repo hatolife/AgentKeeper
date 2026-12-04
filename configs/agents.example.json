@@ -1,0 +1,15 @@
+{
+	"state_dir": "state",
+	"worker_agent": {
+		"driver": "command",
+		"command": "/opt/agentkeeper/bin/opencode-bridge",
+		"home": "/var/lib/agentkeeper/worker",
+		"provider": "example-provider",
+		"model": "example-model",
+		"isolation_configured": true
+	},
+	"supervisor_agent": {
+		"driver": "codex",
+		"home": "/var/lib/agentkeeper/supervisor"
+	}
+}

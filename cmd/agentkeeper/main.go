@@ -15,7 +15,7 @@ import (
 	"time"
 
 	"github.com/hatolife/AgentKeeper/internal/checks"
-	"github.com/hatolife/AgentKeeper/internal/codex"
+	"github.com/hatolife/AgentKeeper/internal/agent"
 	"github.com/hatolife/AgentKeeper/internal/config"
 	"github.com/hatolife/AgentKeeper/internal/engine"
 	"github.com/hatolife/AgentKeeper/internal/state"
@@ -27,6 +27,7 @@ type options struct {
 	taskFile string
 	taskID string
 	instruction string
+	role string
 	workspace string
 	codexHome string
 	verifyCommand string
@@ -52,10 +53,11 @@ func init() {
 func main() {
 	var o options
 	flag.StringVar(&o.configPath,"config","configs/example.json","設定ファイル")
-	flag.StringVar(&o.mode,"mode","validate","validate, enqueue, status, run, pause, resume, retry")
+	flag.StringVar(&o.mode,"mode","validate","validate, enqueue, status, run, pause, resume, retry, handoff")
 	flag.StringVar(&o.taskFile,"task-file","","新規タスクJSON")
 	flag.StringVar(&o.taskID,"task-id","","保留中のタスクID")
-	flag.StringVar(&o.instruction,"instruction","","保留解除の追加指示")
+	flag.StringVar(&o.instruction,"instruction","","保留解除または引き継ぎの指示")
+	flag.StringVar(&o.role,"role","","handoff対象のworkerまたはsupervisor")
 	flag.StringVar(&o.workspace,"workspace","","作業対象Gitリポジトリ")
 	flag.StringVar(&o.codexHome,"codex-home","","専用Codex認証・セッションディレクトリ")
 	flag.StringVar(&o.verifyCommand,"verify-command","","管理者が指定した絶対パスの検証コマンド")
@@ -94,6 +96,8 @@ func run(ctx context.Context,o options) error {
 		return store.Update(func(s *state.State)error { s.Paused = o.mode == "pause"; return nil })
 	case "retry":
 		return store.Update(func(s *state.State)error { return s.Requeue(o.taskID,o.instruction,true,time.Now()) })
+	case "handoff":
+		return store.Update(func(s *state.State)error { return s.Handoff(o.taskID,o.role,o.instruction,time.Now()) })
 	case "run":
 		return serve(ctx,cfg,store,o)
 	default:
@@ -116,21 +120,24 @@ func readTask(path string)(taskSpec,error) {
 }
 
 func serve(ctx context.Context,cfg config.Config,store *state.Store,o options)error {
-	if o.workspace == "" || o.codexHome == "" || !filepath.IsAbs(o.verifyCommand) { return fmt.Errorf("run requires workspace, codex-home and an absolute trusted verify-command") }
+	if o.workspace == "" || !filepath.IsAbs(o.verifyCommand) { return fmt.Errorf("run requires workspace and an absolute trusted verify-command") }
 	dir,err := filepath.Abs(o.workspace)
 	if err != nil { return err }
 	dir,err = filepath.EvalSymlinks(dir)
 	if err != nil { return err }
-	home,err := filepath.Abs(o.codexHome)
-	if err != nil { return err }
-	home,err = filepath.EvalSymlinks(home)
-	if err != nil { return err }
 	if _,err := os.Stat(filepath.Join(dir,".git")); err != nil { return fmt.Errorf("workspace must be a Git repository: %w",err) }
-	if err := store.Update(func(s *state.State)error { s.Recover(time.Now()); return nil }); err != nil { return err }
 	workspace := func(state.Task)(string,error){ return dir,nil }
-	adapter := codex.Adapter{Transport:codex.Client{Command:cfg.CodexCommand,Home:home},Store:store,Workspace:workspace}
+	worker,workerHome,err := makeAdapter(cfg,cfg.WorkerAgent,o.codexHome,dir,store,workspace)
+	if err != nil { return err }
+	supervisor,supervisorHome,err := makeAdapter(cfg,cfg.SupervisorAgent,o.codexHome,dir,store,workspace)
+	if err != nil { return err }
+	if (isCommand(cfg.WorkerAgent) || isCommand(cfg.SupervisorAgent)) && (pathWithin(workerHome,supervisorHome) || pathWithin(supervisorHome,workerHome)) { return fmt.Errorf("external agent homes must be separated") }
+	if err := store.Update(func(s *state.State)error {
+		s.Recover(time.Now())
+		return nil
+	}); err != nil { return err }
 	verification := checks.Commands{Workspace:workspace,VerifyCommand:o.verifyCommand,ReconcileCommand:o.reconcileCommand,ProgressCommand:o.progressCommand}
-	e := engine.Engine{Store:store,Worker:adapter,Supervisor:adapter,Checks:verification,MaxAttempts:cfg.MaxAttempts}
+	e := engine.Engine{Store:store,Worker:worker,Supervisor:supervisor,Checks:verification,MaxAttempts:cfg.MaxAttempts}
 	for {
 		worked,err := e.Step(ctx)
 		if errors.Is(err,context.Canceled) && ctx.Err() != nil { return nil }

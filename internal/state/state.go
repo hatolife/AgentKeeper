@@ -43,6 +43,8 @@ type Task struct {
 	SupervisorSession string `json:"supervisor_session,omitempty"`
 	WorkerProfile string `json:"worker_profile,omitempty"`
 	SupervisorProfile string `json:"supervisor_profile,omitempty"`
+	SessionHistory []SessionRecord `json:"session_history,omitempty"`
+	HandoffNote string `json:"handoff_note,omitempty"`
 	LastReport string `json:"last_report,omitempty"`
 	LastError string `json:"last_error,omitempty"`
 	ReviewReason string `json:"review_reason,omitempty"`
@@ -172,5 +174,38 @@ func (s *State) Requeue(id, instruction string, human bool, now time.Time) error
 	task.Replans = 0
 	task.UpdatedAt = now
 	s.Tasks[id] = task
+	return s.Validate()
+}
+
+// SessionRecordは引き継ぎ前の再開情報をローカルに保存する。
+type SessionRecord struct {
+	Role string `json:"role"`
+	Profile string `json:"profile"`
+	SessionID string `json:"session_id"`
+	At time.Time `json:"at"`
+}
+
+// Handoffは停止中のタスクの文脈を維持しつつ対象セッションを切り替える。
+func (s *State) Handoff(id,role,note string,now time.Time) error {
+	t,ok := s.Tasks[id]
+	if !ok { return fmt.Errorf("unknown task: %s",id) }
+	if t.Status == Running || t.Status == Reviewing || t.Status == Completed || t.UncertainOperation != "" { return fmt.Errorf("active, completed or uncertain task cannot be handed off") }
+	if strings.TrimSpace(note) == "" { return fmt.Errorf("handoff requires an explicit instruction") }
+	var record SessionRecord
+	record.Role,record.At = role,now
+	switch role {
+	case "worker":
+		record.Profile,record.SessionID = t.WorkerProfile,t.WorkerSession
+		t.WorkerProfile,t.WorkerSession = "",""
+	case "supervisor":
+		record.Profile,record.SessionID = t.SupervisorProfile,t.SupervisorSession
+		t.SupervisorProfile,t.SupervisorSession = "",""
+	default:
+		return fmt.Errorf("invalid handoff role")
+	}
+	if record.Profile != "" || record.SessionID != "" { t.SessionHistory = append(t.SessionHistory,record) }
+	t.HandoffNote = note
+	t.UpdatedAt = now
+	s.Tasks[id] = t
 	return s.Validate()
 }

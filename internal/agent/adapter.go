@@ -66,10 +66,11 @@ func (a Adapter) invoke(ctx context.Context, task state.Task, role Role, prompt,
 	// セッションIDと実行プロファイルは他のモデルへの指示に含めない。
 	task.WorkerSession, task.SupervisorSession = "", ""
 	task.WorkerProfile, task.SupervisorProfile = "", ""
+	task.SessionHistory = nil
 	data, err := json.Marshal(task)
 	if err != nil { return Result{},err }
 	return a.Transport.Run(ctx,Request{
-		Role:role, Workspace:dir, SessionID:session, Prompt:prompt+"\nTASK_JSON:\n"+string(data), Schema:[]byte(schema),
+		Role:role, Workspace:dir, SessionID:session, Prompt:prompt+"\nセッションを新規開始する場合も、目標・完了条件・直近の報告・引き継ぎ指示と作業ツリーの実際の差分から残作業を復元してください。\nTASK_JSON:\n"+string(data), Schema:[]byte(schema),
 		OnSession:func(id string) error {
 			return a.Store.Update(func(st *state.State) error {
 				t,ok := st.Tasks[task.ID]
