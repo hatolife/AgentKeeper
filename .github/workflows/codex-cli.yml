@@ -6,6 +6,7 @@ on:
       - 'internal/codex/**'
       - 'deploy/check-codex-cli.sh'
       - 'deploy/check-codex-endpoint.sh'
+      - 'deploy/test-native-isolation.sh'
       - 'cmd/agent-endpoint/**'
       - '.github/workflows/codex-cli.yml'
       - 'Dockerfile'
@@ -15,6 +16,7 @@ on:
       - 'internal/codex/**'
       - 'deploy/check-codex-cli.sh'
       - 'deploy/check-codex-endpoint.sh'
+      - 'deploy/test-native-isolation.sh'
       - 'cmd/agent-endpoint/**'
       - '.github/workflows/codex-cli.yml'
       - 'Dockerfile'
@@ -70,3 +72,6 @@ jobs:
           go build -o "$RUNNER_TEMP/agent-endpoint" ./cmd/agent-endpoint
           export AK_CODEX_TEST_ROOT="$RUNNER_TEMP"
           sh deploy/check-codex-endpoint.sh "$RUNNER_TEMP/agent-endpoint" "$RUNNER_TEMP/ak-codex/codex"
+      - name: Probe native separation using dedicated fixture UIDs
+        if: always()
+        run: sudo env GITHUB_ACTIONS=true sh deploy/test-native-isolation.sh "$RUNNER_TEMP/agent-endpoint" "$RUNNER_TEMP/ak-codex/codex"
