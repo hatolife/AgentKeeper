@@ -35,7 +35,7 @@ func startMonitoring(ctx context.Context,cfg config.Config,c *control.Controller
 			select{
 			case <-ctx.Done():return
 			case now:=<-ticker.C:
-				for _,n:=range w.Tick(now,time.Duration(cfg.StallSeconds)*time.Second){
+				for _,n:=range w.Tick(now,time.Duration(cfg.StallSeconds)*time.Second+time.Second){
 					log.Printf("watchdog: %s task=%q elapsed=%s",n.Kind,n.TaskID,n.Elapsed)
 					if cfg.Discord!=nil{select{case notices<-n:default:log.Print("watchdog notification queue full")}}
 				}
@@ -55,6 +55,7 @@ func discordLoop(ctx context.Context,s discord.Settings,c *control.Controller,ro
 	var nextReport time.Time
 	var pending []notification
 	previous:=map[string]state.Status{}
+	allCompleted:=false
 	recent:=map[string]time.Time{}
 	enqueue:=func(n notification){
 		if len(pending)>=64{pending=pending[1:];log.Print("Discord notification queue full; oldest dropped")}
@@ -74,7 +75,9 @@ func discordLoop(ctx context.Context,s discord.Settings,c *control.Controller,ro
 		now:=time.Now()
 		st,err:=c.Store.Snapshot()
 		if err==nil{
+			completed:=0
 			for id,t:=range st.Tasks{
+				if t.Status==state.Completed{completed++}
 				old,known:=previous[id]
 				if (!known && t.Status==state.WaitHuman) || (known && old!=t.Status && (t.Status==state.WaitHuman || t.Status==state.Completed || t.Status==state.Blocked)){
 					key:=id+":"+string(t.Status)
@@ -87,6 +90,10 @@ func discordLoop(ctx context.Context,s discord.Settings,c *control.Controller,ro
 				}
 				previous[id]=t.Status
 			}
+			if len(st.Tasks)>0 && completed==len(st.Tasks){
+				if !allCompleted{enqueue(notification{text:"All currently registered tasks completed.",alert:true})}
+				allCompleted=true
+			}else{allCompleted=false}
 		}
 		newToken,secretErr:=privateSecret(s.TokenFile,roots)
 		if secretErr!=nil{bot=nil;token=""}

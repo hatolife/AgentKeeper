@@ -42,5 +42,9 @@ func TestWatch(t *testing.T){
 	w.Activity("one",now.Add(8*time.Minute))
 	if n:=w.Tick(now.Add(8*time.Minute),5*time.Minute);len(n)!=1 || n[0].Kind!="activity_resumed"{t.Fatalf("recovery: %+v",n)}
 	w.Finish(task,now.Add(9*time.Minute))
+	w.Pulse(now.Add(59*time.Minute))
 	if n:=w.Tick(now.Add(time.Hour),5*time.Minute);len(n)!=0{t.Fatal("idle reported as stalled")}
+	if n:=w.Tick(now.Add(65*time.Minute),5*time.Minute);len(n)!=1 || n[0].Kind!="controller_no_activity"{t.Fatalf("controller stall: %+v",n)}
+	w.Pulse(now.Add(66*time.Minute))
+	if n:=w.Tick(now.Add(66*time.Minute),5*time.Minute);len(n)!=1 || n[0].Kind!="controller_resumed"{t.Fatalf("controller recovery: %+v",n)}
 }

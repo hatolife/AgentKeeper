@@ -31,7 +31,7 @@ type Settings struct{
 	IncludeReasons bool `json:"include_reasons,omitempty"`
 }
 
-func snowflake(s string)uint64{n,_:=strconv.ParseUint(s,10,64);return n}
+func snowflake(s string)uint64{n,err:=strconv.ParseUint(s,10,64);if err!=nil || strconv.FormatUint(n,10)!=s{return 0};return n}
 func (s Settings) allowed(id string)bool{for _,user:=range s.AllowedUsers{if id==user{return true}};return false}
 func (s Settings) Validate()error{
 	if snowflake(s.GuildID)==0 || snowflake(s.ChannelID)==0 || snowflake(s.BotID)==0 || len(s.AllowedUsers)==0 || !filepath.IsAbs(s.TokenFile){return fmt.Errorf("Discord requires numeric guild/channel/bot/user IDs and absolute token file")}
@@ -129,10 +129,10 @@ func(b *Bot) Verify(ctx context.Context)error{
 	if b.verified{return nil}
 	var user struct{ID string `json:"id"`; Bot bool `json:"bot"`}
 	if err:=b.request(ctx,http.MethodGet,"/users/@me",nil,&user);err!=nil{return err}
-	if user.ID!=b.Settings.BotID || !user.Bot{return fmt.Errorf("Discord bot identity mismatch")}
+	if user.ID!=b.Settings.BotID || !user.Bot{b.delay(300);return fmt.Errorf("Discord bot identity mismatch")}
 	var channel struct{ID string `json:"id"`; GuildID string `json:"guild_id"`}
 	if err:=b.request(ctx,http.MethodGet,"/channels/"+b.Settings.ChannelID,nil,&channel);err!=nil{return err}
-	if channel.ID!=b.Settings.ChannelID || channel.GuildID!=b.Settings.GuildID{return fmt.Errorf("Discord channel scope mismatch")}
+	if channel.ID!=b.Settings.ChannelID || channel.GuildID!=b.Settings.GuildID{b.delay(300);return fmt.Errorf("Discord channel scope mismatch")}
 	b.verified=true
 	return nil
 }

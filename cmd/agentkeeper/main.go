@@ -184,7 +184,8 @@ func serve(ctx context.Context,cfg config.Config,store *state.Store,o options)er
 	for {
 		worked,err:=func()(bool,error){
 			cycleCtx,finish:=controller.Begin(ctx)
-			defer finish()
+			watch.Pulse(time.Now())
+			defer func(){finish();watch.Pulse(time.Now())}()
 			workCtx=cycleCtx
 		if cfg.GitHub!=nil && !time.Now().Before(nextPoll){
 			pollCtx,cancel:=context.WithTimeout(cycleCtx,30*time.Second)
