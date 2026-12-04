@@ -18,6 +18,7 @@ import (
 	"github.com/hatolife/AgentKeeper/internal/config"
 	"github.com/hatolife/AgentKeeper/internal/engine"
 	"github.com/hatolife/AgentKeeper/internal/state"
+	"github.com/hatolife/AgentKeeper/internal/worktree"
 )
 
 type options struct {
@@ -126,15 +127,41 @@ func serve(ctx context.Context,cfg config.Config,store *state.Store,o options)er
 	if err != nil { return err }
 	if _,err := os.Stat(filepath.Join(dir,".git")); err != nil { return fmt.Errorf("workspace must be a Git repository: %w",err) }
 	workspace := func(state.Task)(string,error){ return dir,nil }
-	worker,workerHome,err := makeAdapter(cfg,cfg.WorkerAgent,o.codexHome,dir,store,workspace)
+	roots := []string{dir}
+	if cfg.WorktreeRoot != "" {
+		if err := os.MkdirAll(cfg.WorktreeRoot,0700); err != nil { return err }
+		root,err := filepath.EvalSymlinks(cfg.WorktreeRoot)
+		if err != nil { return err }
+		if pathWithin(dir,root) || pathWithin(root,dir) { return fmt.Errorf("repository and worktree root must be disjoint") }
+		roots = append(roots,root)
+		manager := worktree.Manager{Repository:dir,Root:root,Base:cfg.BaseRef}
+		workspace = func(t state.Task)(string,error){ return manager.Ensure(ctx,t.ID) }
+	}
+	stateDir,err := filepath.Abs(cfg.StateDir)
 	if err != nil { return err }
-	supervisor,supervisorHome,err := makeAdapter(cfg,cfg.SupervisorAgent,o.codexHome,dir,store,workspace)
+	stateDir,err = filepath.EvalSymlinks(stateDir)
+	if err != nil { return err }
+	for _,root := range roots {
+		if pathWithin(root,stateDir) || pathWithin(stateDir,root) { return fmt.Errorf("state directory must be separate from workspaces") }
+		for _,command := range []string{o.verifyCommand,o.reconcileCommand,o.progressCommand} {
+			if command == "" { continue }
+			if !filepath.IsAbs(command) { return fmt.Errorf("trusted command must be absolute") }
+			path,err := filepath.EvalSymlinks(command)
+			if err != nil { return err }
+			if pathWithin(root,path) { return fmt.Errorf("trusted command must be outside workspaces") }
+		}
+	}
+	worker,workerHome,err := makeAdapter(cfg,cfg.WorkerAgent,o.codexHome,dir,store,workspace,roots[1:]...)
+	if err != nil { return err }
+	supervisor,supervisorHome,err := makeAdapter(cfg,cfg.SupervisorAgent,o.codexHome,dir,store,workspace,roots[1:]...)
 	if err != nil { return err }
 	if (isCommand(cfg.WorkerAgent) || isCommand(cfg.SupervisorAgent)) && (pathWithin(workerHome,supervisorHome) || pathWithin(supervisorHome,workerHome)) { return fmt.Errorf("external agent homes must be separated") }
 	if err := store.Update(func(s *state.State)error {
 		s.Recover(time.Now())
 		return nil
 	}); err != nil { return err }
+	worker.RequireWorkspaceHandoff = cfg.WorktreeRoot != ""
+	supervisor.RequireWorkspaceHandoff = cfg.WorktreeRoot != ""
 	verification := checks.Commands{Workspace:workspace,VerifyCommand:o.verifyCommand,ReconcileCommand:o.reconcileCommand,ProgressCommand:o.progressCommand}
 	e := engine.Engine{Store:store,Worker:worker,Supervisor:supervisor,Checks:verification,MaxAttempts:cfg.MaxAttempts}
 	for {

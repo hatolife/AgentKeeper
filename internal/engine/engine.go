@@ -44,6 +44,7 @@ type Decision struct {
 }
 
 var ErrHandoffRequired = errors.New("explicit agent handoff required")
+var ErrNotStarted = errors.New("agent operation did not start")
 
 type Worker interface { Run(context.Context, state.Task) (WorkerResult, error) }
 type Supervisor interface { Review(context.Context, state.Task) (Decision, error) }
@@ -192,8 +193,9 @@ func (e *Engine) failed(task state.Task, cause error, worker bool) error {
 			return nil
 		}
 		t.Failures++
-		if worker && t.UncertainOperation == "" { t.UncertainOperation = t.OperationID }
+		if worker && t.UncertainOperation == "" && !errors.Is(cause, ErrNotStarted) { t.UncertainOperation = t.OperationID }
 		t.Status = state.Review
+		if worker && errors.Is(cause, ErrNotStarted) { t.Status = state.Retrying }
 		if t.UncertainOperation != "" { t.Status = state.Reconcile }
 		t.ReviewReason = "execution failure; inspect and replan"
 		t.RetryAt = e.now().Add(backoff(t.Failures))

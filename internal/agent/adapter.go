@@ -19,6 +19,7 @@ type Adapter struct {
 	Transport Transport
 	ProfileID string
 	AllowLegacySession bool
+	RequireWorkspaceHandoff bool
 	Store *state.Store
 	Workspace func(state.Task) (string,error)
 	OnActivity func(string,Role,string)
@@ -51,22 +52,27 @@ func (a Adapter) invoke(ctx context.Context, task state.Task, role Role, prompt,
 	if a.Transport == nil || a.Store == nil || a.Workspace == nil { return Result{},fmt.Errorf("agent adapter dependencies required") }
 	session := task.WorkerSession
 	if role == Supervisor { session = task.SupervisorSession }
+	if err := CheckProfile(task,role,a.ProfileID,a.AllowLegacySession); a.ProfileID != "" && err != nil { return Result{},err }
+	dir, err := a.Workspace(task)
+	if err != nil { return Result{},fmt.Errorf("%w: workspace unavailable: %v",engine.ErrNotStarted,err) }
 	if a.ProfileID != "" {
 		if err := a.Store.Update(func(st *state.State) error {
 			t, ok := st.Tasks[task.ID]
 			if !ok || t.OperationID == "" || t.OperationID != task.OperationID { return state.ErrStaleOperation }
 			if err := CheckProfile(t, role, a.ProfileID, a.AllowLegacySession); err != nil { return err }
+			if t.Workspace != "" && t.Workspace != dir { return fmt.Errorf("%w: workspace path changed",engine.ErrHandoffRequired) }
+			if a.RequireWorkspaceHandoff && t.Workspace == "" && (t.WorkerSession != "" || t.SupervisorSession != "") { return fmt.Errorf("%w: legacy session has no recorded worktree",engine.ErrHandoffRequired) }
 			if role == Worker { t.WorkerProfile = a.ProfileID } else { t.SupervisorProfile = a.ProfileID }
+			t.Workspace = dir
 			st.Tasks[task.ID] = t
 			return nil
 		}); err != nil { return Result{},err }
 	}
-	dir, err := a.Workspace(task)
-	if err != nil { return Result{},err }
 	// セッションIDと実行プロファイルは他のモデルへの指示に含めない。
 	task.WorkerSession, task.SupervisorSession = "", ""
 	task.WorkerProfile, task.SupervisorProfile = "", ""
 	task.SessionHistory = nil
+	task.Workspace = ""
 	data, err := json.Marshal(task)
 	if err != nil { return Result{},err }
 	return a.Transport.Run(ctx,Request{

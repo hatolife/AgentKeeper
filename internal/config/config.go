@@ -18,6 +18,8 @@ type Config struct {
 	CodexCommand string `json:"codex_command"`
 	WorkerAgent *AgentProfile `json:"worker_agent,omitempty"`
 	SupervisorAgent *AgentProfile `json:"supervisor_agent,omitempty"`
+	WorktreeRoot string `json:"worktree_root,omitempty"`
+	BaseRef string `json:"base_ref,omitempty"`
 }
 
 // Defaultは軽量な常駐動作の初期値を返す。
@@ -49,6 +51,7 @@ func (c Config) Validate() error {
 	if c.PollSeconds < 1 || c.PollSeconds > 3600 { return fmt.Errorf("poll_seconds must be 1..3600") }
 	if c.StallSeconds < c.PollSeconds || c.StallSeconds > 86400 { return fmt.Errorf("stall_seconds must be poll_seconds..86400") }
 	if c.MaxAttempts < 1 || c.MaxAttempts > 100 { return fmt.Errorf("max_attempts must be 1..100") }
+	if c.WorktreeRoot != "" && !filepath.IsAbs(c.WorktreeRoot) { return fmt.Errorf("worktree_root must be absolute") }
 	for _, p := range []*AgentProfile{c.WorkerAgent,c.SupervisorAgent} { if p != nil { if err := p.Validate(); err != nil { return err } } }
 	return nil
 }

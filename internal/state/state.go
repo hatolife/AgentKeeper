@@ -45,6 +45,7 @@ type Task struct {
 	SupervisorProfile string `json:"supervisor_profile,omitempty"`
 	SessionHistory []SessionRecord `json:"session_history,omitempty"`
 	HandoffNote string `json:"handoff_note,omitempty"`
+	Workspace string `json:"workspace,omitempty"`
 	LastReport string `json:"last_report,omitempty"`
 	LastError string `json:"last_error,omitempty"`
 	ReviewReason string `json:"review_reason,omitempty"`
@@ -204,6 +205,7 @@ func (s *State) Handoff(id,role,note string,now time.Time) error {
 		return fmt.Errorf("invalid handoff role")
 	}
 	if record.Profile != "" || record.SessionID != "" { t.SessionHistory = append(t.SessionHistory,record) }
+	if t.WorkerSession == "" && t.SupervisorSession == "" && t.WorkerProfile == "" && t.SupervisorProfile == "" { t.Workspace = "" }
 	t.HandoffNote = note
 	t.UpdatedAt = now
 	s.Tasks[id] = t

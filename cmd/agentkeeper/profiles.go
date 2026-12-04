@@ -23,7 +23,7 @@ func pathWithin(parent,child string) bool {
 }
 
 // makeAdapterは管理者の設定だけでエージェントの実行先を決める。
-func makeAdapter(cfg config.Config,profile *config.AgentProfile,legacyHome,workspaceRoot string,store *state.Store,workspace func(state.Task)(string,error))(agent.Adapter,string,error) {
+func makeAdapter(cfg config.Config,profile *config.AgentProfile,legacyHome,workspaceRoot string,store *state.Store,workspace func(state.Task)(string,error), extraRoots ...string)(agent.Adapter,string,error) {
 	p := config.AgentProfile{Driver:"codex"}
 	if profile != nil { p = *profile }
 	if err := p.Validate(); err != nil { return agent.Adapter{},"",err }
@@ -47,6 +47,9 @@ func makeAdapter(cfg config.Config,profile *config.AgentProfile,legacyHome,works
 	command,err = filepath.EvalSymlinks(command)
 	if err != nil { return agent.Adapter{},"",err }
 	if pathWithin(workspaceRoot,command) { return agent.Adapter{},"",fmt.Errorf("agent executable must be outside workspace") }
+	for _,root := range extraRoots {
+		if pathWithin(root,home) || pathWithin(home,root) || pathWithin(root,command) { return agent.Adapter{},"",fmt.Errorf("agent home/executable overlaps worktree root") }
+	}
 	p.Home,p.Command = home,command
 	b,err := json.Marshal(p)
 	if err != nil { return agent.Adapter{},"",err }
