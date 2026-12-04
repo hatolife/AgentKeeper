@@ -209,6 +209,12 @@ check false review
 step
 check false completed
 printf '%s\n' 'PASS: installed native systemd units, shared Git commits, pause, restart, session resume and independent review.'
+python3 - <<'PY'
+import json
+with open("/var/lib/agentkeeper-hardware/fixture-hil.json") as f:
+    result=json.load(f)
+assert result["state"]=="succeeded" and result["request"]["id"]=="fixture-hil",result
+PY
 printf '%s\n' 'PASS: optional native Hardware Agent fixed fake operation and role access separation.'
 # 通常の常駐unitでプロセス強制終了からの自動復旧と停止状態を確認する。
 rm /etc/systemd/system/agentkeeper-native-controller.service.d/fixture.conf

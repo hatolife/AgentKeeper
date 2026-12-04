@@ -25,6 +25,7 @@ import (
 
 type operationPolicy struct {
 	gitCommit bool
+	gitRepository string
 	hardwareSocket string
 }
 
@@ -113,6 +114,7 @@ func(p operationPolicy) execute(ctx context.Context,workspace string,q operation
 	switch q.Kind{
 	case "git_commit":
 		if !p.gitCommit{return "",errors.New("Git operation not configured")}
+		if err:=verifyProjectWorktree(ctx,p.gitRepository,workspace);err!=nil{return "",err}
 		return commitFiles(ctx,workspace,q.Paths,q.Message)
 	case "hardware_execute","hardware_status":
 		if p.hardwareSocket==""{return "",errors.New("HIL operation not configured")}
@@ -157,6 +159,18 @@ func fixedGit(ctx context.Context,dir string,args ...string)([]byte,error){
 	return cmd.Output()
 }
 
+// verifyProjectWorktreeは管理者配置のGit共通領域との一致を検査する。
+func verifyProjectWorktree(ctx context.Context,repo,dir string)error{
+	if !filepath.IsAbs(repo)||filepath.Dir(repo)!=filepath.Dir(filepath.Dir(dir)){return errors.New("fixed Git project mismatch")}
+	common,err:=fixedGit(ctx,repo,"rev-parse","--path-format=absolute","--git-common-dir")
+	if err!=nil{return errors.New("project Git directory unavailable")}
+	expected:=strings.TrimSpace(string(common))
+	if expected!=filepath.Join(repo,".git"){return errors.New("project must have its own Git directory")}
+	actual,err:=fixedGit(ctx,dir,"rev-parse","--path-format=absolute","--git-common-dir")
+	if err!=nil||strings.TrimSpace(string(actual))!=expected{return errors.New("task worktree belongs to another repository")}
+	return nil
+}
+
 // commitFilesは専用ブランチの指定ファイルのみをcommitする。pushはしない。
 func commitFiles(parent context.Context,dir string,paths []string,message string)(string,error){
 	ctx,cancel:=context.WithTimeout(parent,30*time.Second);defer cancel()
@@ -169,7 +183,7 @@ func commitFiles(parent context.Context,dir string,paths []string,message string
 		if err==nil{f.Close();continue}
 		if !errors.Is(err,syscall.ENOENT){return "",errors.New("commit path must be a regular file or tracked deletion")}
 		// 削除は追跡済みファイルに限る。
-		if _,err:=fixedGit(ctx,dir,"ls-files","--error-unmatch","--",path);err!=nil{return "",errors.New("untracked missing path")}
+		tracked,err:=fixedGit(ctx,dir,"ls-files","-z","--error-unmatch","--",path);if err!=nil||string(tracked)!=path+"\x00"{return "",errors.New("missing path must be a single tracked file")}
 		parentPath:=filepath.Dir(filepath.Join(dir,path))
 		resolved,err:=filepath.EvalSymlinks(parentPath);if err!=nil||resolved!=parentPath{return "",errors.New("invalid deletion parent")}
 	}
@@ -215,5 +229,7 @@ func callHardware(ctx context.Context,socket,root string,q operationRequest)(str
 	var result struct{Record hardware.Record `json:"record"`; Error string `json:"error"`}
 	if err:=json.NewDecoder(io.LimitReader(c,1<<20)).Decode(&result);err!=nil{return "",uncertain}
 	if result.Record.Request.ID!=q.ID||result.Error!=""||result.Record.State!="succeeded"{return "",uncertain}
+	if q.Kind=="hardware_execute"&&(result.Record.Request.Device!=q.Device||result.Record.Request.Action!=q.Action){return "",uncertain}
+	if digest,ok:=payload["artifact_sha256"];ok&&result.Record.Request.ArtifactSHA256!=digest{return "",uncertain}
 	return fmt.Sprintf("HIL %s succeeded; output: %s",q.ID,result.Record.Output),nil
 }

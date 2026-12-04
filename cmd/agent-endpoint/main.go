@@ -69,6 +69,10 @@ func run(ctx context.Context,role,driver,provider,model,root,home,command,socket
 	for _,p:=range []string{root,home,command,socket}{if !filepath.IsAbs(p){return errors.New("absolute paths required")}}
 	var err error
 	root,err=filepath.EvalSymlinks(root);if err!=nil{return err}
+	if ops.gitCommit{
+		ops.gitRepository=filepath.Join(filepath.Dir(root),"repo")
+		if actual,err:=filepath.EvalSymlinks(ops.gitRepository);err!=nil||actual!=ops.gitRepository{return errors.New("fixed Git operation requires sibling project repo")}
+	}
 	home,err=filepath.EvalSymlinks(home);if err!=nil{return err}
 	command,err=filepath.EvalSymlinks(command);if err!=nil{return err}
 	if within(root,home)||within(home,root)||within(root,command){return errors.New("agent files must be outside workspace")}
