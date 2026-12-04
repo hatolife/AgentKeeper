@@ -85,3 +85,7 @@ Linux amd64の単体Controller、1秒ポーリング、5秒監視閾値、未登
 - main 912fe6b: ネットワークを遮断したDocker内で実OpenCode CLIとローカル固定応答APIを使い、初回・同一IDのresume・前回の会話を含むAPI要求・独立Supervisorの構造化結果を確認: PASS。https://github.com/hatolife/AgentKeeper/actions/runs/47256715831 （job 144785704955）。実クラウドモデル未使用。
 - main 641983c: FWのサイズ・SHA256・私有一時ファイル・操作ID・Unix socket受け渡し、過大入力とホストパス拒否、実コンテナの非root/CapEff/NoNewPrivs/ROマウント・役割別秘密/ソケット隔離、Go CI: PASS。https://github.com/hatolife/AgentKeeper/actions/runs/47256511768
 - 実クラウド認証、対象ホストのネットワーク/CLI固有の権限、安全な物理書込み、長期稼働は未検証。#11/#12の受入項目として記録する。
+
+## 2026-12-04: #12 準備スクリプト回帰試験
+
+main 77c57e3、CI https://github.com/hatolife/AgentKeeper/actions/runs/47257226265 のtest・docker-smoke両ジョブがPASS。新規専用領域作成、既存領域拒否、管理者所有の設定、preflightを実Composeスモークに組み込んだ。実運用ホストへの導入、認証、実機は未実施。

@@ -7,6 +7,7 @@
 - [x] Docker実起動・セッション再開・pause保持・再作成（fake）。
 - [x] コンテナの非root・権限・ROマウント・役割別ソケット/秘密隔離。
 - [x] 実OpenCode CLI 2.4.3の非対話・再開・構造化結果・独立Supervisor（外部通信なしの固定応答API）。
+- [x] 新規専用領域の準備、既存領域拒否、preflightとDockerの連携。
 - [x] FWのハッシュ・サイズ・固定操作・ID照合・受け渡し（fake、実機なし）。
 
 試験証跡: [TEST_RESULTS.md](TEST_RESULTS.md)。

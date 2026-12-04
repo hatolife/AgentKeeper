@@ -23,3 +23,5 @@ OpenCodeのsessionIDをAgentKeeper側で記録し、次のターンに--session�
 ## CLI互換性確認
 
 `deploy/check-opencode-cli.sh` は固定したCLIのバージョンとrunの引数だけを確認し、推論や認証を行わない。実サービスの応答形式や権限は別途実接続試験が必要。公式CLIのCI向けstandalone指定を採用する。参考: https://opencode.ai/docs/cli/commands/ 、https://opencode.ai/docs/policies/ 、https://opencode.ai/docs/agents/ 。
+
+2026-12-04: 実CLI 2.4.3で外部通信を遮断した固定応答API試験に成功。初回・同一sessionIDによる再開・前回の会話を含むAPI要求・独立Supervisorの構造化結果を確認した。実行: https://github.com/hatolife/AgentKeeper/actions/runs/47256715831 。#14の接続実装と非課金試験は完了。実提供元への認証、課金条件、実モデルを用いたツール権限動作および運用ホスト固有の隔離確認は#11 C10（採用時）で受入する。
