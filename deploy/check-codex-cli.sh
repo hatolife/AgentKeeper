@@ -5,10 +5,9 @@ set -eu
 codex=$1
 mode=${2:-cli}
 test "$("$codex" --version)" = "codex-cli 0.172.0"
-export CODEX_HOME="$(mktemp -d)"
-workspace="$(mktemp -d)"
-outside="$(mktemp -d)"
-trap 'rm -rf "$CODEX_HOME" "$workspace" "$outside"' EXIT
+export CODEX_HOME="$(mktemp -d "$HOME/codex-test.XXXXXX")"
+workspace="$(mktemp -d /work/trees/test.XXXXXX)"
+trap 'rm -rf "$CODEX_HOME" "$workspace"' EXIT
 cd "$workspace"
 git init -q
 printf '%s\n' '{"type":"object","properties":{"message":{"type":"string"}},"required":["message"],"additionalProperties":false}' > "$CODEX_HOME/schema.json"

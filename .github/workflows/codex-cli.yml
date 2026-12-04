@@ -37,13 +37,13 @@ jobs:
           cp "$bin" "$RUNNER_TEMP/ak-codex/codex"
           chmod 755 "$RUNNER_TEMP/ak-codex/codex"
           docker build -t ak-codex-test .
-          docker run --rm --network none --read-only --user 10000:10000 --cap-drop ALL --security-opt no-new-privileges --tmpfs /tmp:rw,exec,mode=1777,size=1g \
+          docker run --rm --network none --read-only --user 10000:10000 --cap-drop ALL --security-opt no-new-privileges --tmpfs /tmp:rw,exec,mode=1777,size=1g --tmpfs /agent/home:rw,uid=10000,gid=10000,mode=0700 --tmpfs /work/trees:rw,uid=10000,gid=10000,mode=0700 -e HOME=/agent/home \
             --mount "type=bind,source=$RUNNER_TEMP/ak-codex/codex,target=/opt/agentkeeper/tools/codex,readonly" \
             --mount "type=bind,source=$GITHUB_WORKSPACE/deploy/check-codex-cli.sh,target=/check.sh,readonly" \
             ak-codex-test sh /check.sh /opt/agentkeeper/tools/codex cli
       - name: Probe native sandbox in production-like container
         run: |
-          docker run --rm --network none --read-only --user 10000:10000 --cap-drop ALL --security-opt no-new-privileges --tmpfs /tmp:rw,exec,mode=1777,size=1g \
+          docker run --rm --network none --read-only --user 10000:10000 --cap-drop ALL --security-opt no-new-privileges --tmpfs /tmp:rw,exec,mode=1777,size=1g --tmpfs /agent/home:rw,uid=10000,gid=10000,mode=0700 --tmpfs /work/trees:rw,uid=10000,gid=10000,mode=0700 -e HOME=/agent/home \
             --mount "type=bind,source=$RUNNER_TEMP/ak-codex/codex,target=/opt/agentkeeper/tools/codex,readonly" \
             --mount "type=bind,source=$GITHUB_WORKSPACE/deploy/check-codex-cli.sh,target=/check.sh,readonly" \
             ak-codex-test sh /check.sh /opt/agentkeeper/tools/codex sandbox

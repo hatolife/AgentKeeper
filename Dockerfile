@@ -10,7 +10,7 @@ RUN CGO_ENABLED=0 go build -trimpath -o /out/agentkeeper ./cmd/agentkeeper && \
     CGO_ENABLED=0 go build -trimpath -o /out/hardware-agent ./cmd/hardware-agent
 
 FROM debian:bookworm-slim
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates git openssh-client && rm -rf /var/lib/apt/lists/* && \
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates git openssh-client bubblewrap && rm -rf /var/lib/apt/lists/* && \
     groupadd -g 10000 agentkeeper && useradd -u 10000 -g 10000 -m agentkeeper && \
     mkdir -p /agent/home /work/repo /work/trees /ak/state /ak/profiles/worker /ak/profiles/supervisor /ak/config /ak/trusted /ak/secrets /opt/agentkeeper/tools /run/agentkeeper-agents/worker /run/agentkeeper-agents/supervisor && \
     chown -R 10000:10000 /agent /work /ak /run/agentkeeper-agents
