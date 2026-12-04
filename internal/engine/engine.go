@@ -65,6 +65,8 @@ type Engine struct {
 	Checks Checks
 	MaxAttempts int
 	Eligible func(state.Task)bool
+	OnStart func(state.Task)
+	OnFinish func(state.Task)
 	Now func() time.Time
 }
 
@@ -90,6 +92,8 @@ func (e *Engine) Step(ctx context.Context) (bool, error) {
 	})
 	if errors.Is(err, state.ErrNoWork) || errors.Is(err, state.ErrPaused) { return false, nil }
 	if err != nil { return false, err }
+	if e.OnStart != nil { e.OnStart(task) }
+	if e.OnFinish != nil { defer e.OnFinish(task) }
 	if task.Status == state.Reviewing { return true, e.review(ctx, task) }
 	return true, e.run(ctx, task)
 }
