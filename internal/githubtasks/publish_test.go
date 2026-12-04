@@ -94,3 +94,20 @@ func TestBundle(t *testing.T){
 	if err!=nil || got!=sha{t.Fatalf("local push: %s %v",got,err)}
 	if _,_,err:=prepareBundle(ctx,t.TempDir(),state.Task{ID:id,Workspace:dir},strings.Repeat("0",40));err==nil{t.Fatal("incorrect revision accepted")}
 }
+
+
+func TestCleanRevisionDisablesFSMonitor(t *testing.T){
+	if _,err:=exec.LookPath("git");err!=nil{t.Skip("git unavailable")}
+	ctx:=context.Background()
+	dir:=t.TempDir()
+	id:="test"
+	for _,args:=range [][]string{{"init","-b",Branch(id)},{"-c","user.name=Test","-c","user.email=test@example.invalid","commit","--allow-empty","-m","initial"}}{
+		if _,err:=gitOutput(ctx,dir,nil,args...);err!=nil{t.Fatal(err)}
+	}
+	marker:=filepath.Join(dir,".git","fsmonitor-ran")
+	hook:=filepath.Join(dir,".git","monitor.sh")
+	if err:=os.WriteFile(hook,[]byte("#!/bin/sh\nprintf monitor > "+marker+"\n"),0700);err!=nil{t.Fatal(err)}
+	if _,err:=gitOutput(ctx,dir,nil,"config","core.fsmonitor",hook);err!=nil{t.Fatal(err)}
+	if _,err:=CleanRevision(ctx,dir,id);err!=nil{t.Fatal(err)}
+	if _,err:=os.Stat(marker);!os.IsNotExist(err){t.Fatal("fsmonitor executed by controller")}
+}

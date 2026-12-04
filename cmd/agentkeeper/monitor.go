@@ -121,9 +121,16 @@ func discordLoop(ctx context.Context,s discord.Settings,c *control.Controller,ro
 // privateSecretは作業領域外の管理者専用ファイルから秘密を読む。
 func privateSecret(path string,roots []string)(string,error){
 	if !filepath.IsAbs(path){return "",fmt.Errorf("secret path must be absolute")}
-	path,err:=filepath.EvalSymlinks(path)
+	requested:=filepath.Clean(path)
+	path,err:=filepath.EvalSymlinks(requested)
 	if err!=nil{return "",err}
-	for _,root:=range roots{if pathWithin(root,path){return "",fmt.Errorf("secret must be outside workspaces")}}
+	for _,root:=range roots{
+		resolved,err:=filepath.EvalSymlinks(root)
+		if err!=nil{return "",err}
+		for _,r:=range []string{filepath.Clean(root),resolved}{
+			if pathWithin(r,requested)||pathWithin(r,path){return "",fmt.Errorf("secret must be outside workspaces")}
+		}
+	}
 	f,err:=os.Open(path)
 	if err!=nil{return "",err}
 	defer f.Close()

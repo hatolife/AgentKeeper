@@ -132,7 +132,7 @@ func IncludesRevision(ctx context.Context,dir,sha string)bool{
 
 // gitOutputはグローバル設定・環境変数・対話認証を継承せず、エラー出力を公開しない。
 func gitOutput(ctx context.Context,dir string,extra []string,args ...string)(string,error){
-	all:=append([]string{"-c","core.hooksPath=/dev/null"},args...)
+	all:=append([]string{"-c","core.hooksPath=/dev/null","-c","core.fsmonitor=false"},args...)
 	cmd:=exec.CommandContext(ctx,"git",all...)
 	cmd.Dir=dir
 	cmd.Env=[]string{"GIT_CONFIG_NOSYSTEM=1","GIT_CONFIG_GLOBAL=/dev/null","GIT_TERMINAL_PROMPT=0","LC_ALL=C"}

@@ -31,3 +31,20 @@ func TestEnsure(t *testing.T) {
 	if _,err := git(ctx,a,"checkout","--detach"); err != nil { t.Fatal(err) }
 	if _,err := m.Ensure(ctx,"../../task-A"); err == nil { t.Fatal("accepted wrong branch") }
 }
+
+
+func TestControllerGitDisablesCheckoutHook(t *testing.T){
+	if _,err:=exec.LookPath("git");err!=nil{t.Skip("git unavailable")}
+	ctx:=context.Background()
+	root:=t.TempDir()
+	repo:=filepath.Join(root,"repo")
+	if err:=os.Mkdir(repo,0700);err!=nil{t.Fatal(err)}
+	for _,args:=range [][]string{{"init"},{"-c","user.name=Test","-c","user.email=test@example.invalid","commit","--allow-empty","-m","initial"}}{
+		if _,err:=git(ctx,repo,args...);err!=nil{t.Fatal(err)}
+	}
+	hook:=filepath.Join(repo,".git","hooks","post-checkout")
+	if err:=os.WriteFile(hook,[]byte("#!/bin/sh\nprintf hook > "+filepath.Join(root,"unexpected")+"\n"),0700);err!=nil{t.Fatal(err)}
+	m:=Manager{Repository:repo,Root:filepath.Join(root,"trees")}
+	if _,err:=m.Ensure(ctx,"task");err!=nil{t.Fatal(err)}
+	if _,err:=os.Stat(filepath.Join(root,"unexpected"));!os.IsNotExist(err){t.Fatal("checkout hook executed by controller")}
+}

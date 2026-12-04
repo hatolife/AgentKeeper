@@ -63,10 +63,12 @@ func within(parent,child string) bool {
 }
 
 func git(ctx context.Context,dir string,args ...string)(string,error){
-	cmd := exec.CommandContext(ctx,"git",args...)
+	// GitフックやfsmonitorをControllerの権限で起動せず、認証変数を継承しない。
+	all:=append([]string{"-c","core.hooksPath=/dev/null","-c","core.fsmonitor=false"},args...)
+	cmd := exec.CommandContext(ctx,"git",all...)
 	cmd.Dir = dir
-	for _,entry := range os.Environ(){ if !strings.HasPrefix(entry,"GIT_"){ cmd.Env = append(cmd.Env,entry) } }
-	cmd.Env = append(cmd.Env,"GIT_TERMINAL_PROMPT=0")
+	cmd.Env = []string{"GIT_CONFIG_NOSYSTEM=1","GIT_CONFIG_GLOBAL=/dev/null","GIT_TERMINAL_PROMPT=0","LC_ALL=C"}
+	for _,key:=range []string{"PATH","HOME","SSL_CERT_FILE","SSL_CERT_DIR"}{if value,ok:=os.LookupEnv(key);ok{cmd.Env=append(cmd.Env,key+"="+value)}}
 	out,err := cmd.Output()
 	if err != nil { return "",fmt.Errorf("git %s: %w",args[0],err) }
 	return strings.TrimSpace(string(out)),nil
