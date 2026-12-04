@@ -1,0 +1,23 @@
+{
+	"state_dir": "/var/lib/agentkeeper-native/controller/state",
+	"worktree_root": "/var/lib/agentkeeper-native/project/trees",
+	"poll_seconds": 10,
+	"stall_seconds": 300,
+	"max_attempts": 3,
+	"worker_agent": {
+		"driver": "command",
+		"command": "/opt/agentkeeper-native/bin/agent-proxy",
+		"home": "/var/lib/agentkeeper-native/controller/profiles/worker",
+		"provider": "openai",
+		"model": "REPLACE_WITH_APPROVED_MODEL",
+		"isolation_configured": true
+	},
+	"supervisor_agent": {
+		"driver": "command",
+		"command": "/opt/agentkeeper-native/bin/agent-proxy",
+		"home": "/var/lib/agentkeeper-native/controller/profiles/supervisor",
+		"provider": "openai",
+		"model": "REPLACE_WITH_APPROVED_MODEL",
+		"isolation_configured": true
+	}
+}

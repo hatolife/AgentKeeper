@@ -1,0 +1,36 @@
+[Unit]
+Description=AgentKeeper native controller
+Wants=network-online.target agentkeeper-native-worker.service agentkeeper-native-supervisor.service
+After=network-online.target agentkeeper-native-worker.service agentkeeper-native-supervisor.service
+StartLimitIntervalSec=120
+StartLimitBurst=5
+
+[Service]
+Type=simple
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectProc=invisible
+Restart=on-failure
+RestartSec=5s
+TimeoutStopSec=60s
+KillMode=control-group
+User=ak-native-controller
+Group=ak-native-controller
+SupplementaryGroups=ak-native-project ak-native-worker ak-native-supervisor
+UMask=0007
+Environment=HOME=/var/lib/agentkeeper-native/controller/home
+WorkingDirectory=/var/lib/agentkeeper-native/controller
+ReadWritePaths=/var/lib/agentkeeper-native/controller/state /var/lib/agentkeeper-native/controller/home /var/lib/agentkeeper-native/project
+InaccessiblePaths=/var/lib/agentkeeper-native/worker /var/lib/agentkeeper-native/supervisor
+ExecStart=/opt/agentkeeper-native/bin/agentkeeper -mode run -config /etc/agentkeeper-native/controller.json -workspace /var/lib/agentkeeper-native/project/repo -verify-command /opt/agentkeeper-native/trusted/verify
+
+[Install]
+WantedBy=multi-user.target

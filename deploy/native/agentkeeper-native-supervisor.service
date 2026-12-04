@@ -1,0 +1,40 @@
+[Unit]
+Description=AgentKeeper native supervisor endpoint
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=120
+StartLimitBurst=5
+
+[Service]
+Type=simple
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectProc=invisible
+Restart=on-failure
+RestartSec=5s
+TimeoutStopSec=60s
+KillMode=control-group
+User=ak-native-supervisor
+Group=ak-native-supervisor
+SupplementaryGroups=ak-native-project
+UMask=0007
+Environment=HOME=/var/lib/agentkeeper-native/supervisor/home
+EnvironmentFile=/etc/agentkeeper-native/agents.env
+WorkingDirectory=/var/lib/agentkeeper-native/supervisor/home
+RuntimeDirectory=agentkeeper-agents/supervisor
+RuntimeDirectoryMode=0750
+ReadWritePaths=/var/lib/agentkeeper-native/supervisor/home
+ReadOnlyPaths=/var/lib/agentkeeper-native/project
+InaccessiblePaths=/var/lib/agentkeeper-native/controller /var/lib/agentkeeper-native/worker /etc/agentkeeper-native -/run/agentkeeper-agents/worker
+ExecStart=/opt/agentkeeper-native/bin/agent-endpoint -role supervisor -driver ${AK_SUPERVISOR_DRIVER} -provider ${AK_SUPERVISOR_PROVIDER} -model ${AK_SUPERVISOR_MODEL} -command ${AK_SUPERVISOR_COMMAND} -home /var/lib/agentkeeper-native/supervisor/home -workspace-root /var/lib/agentkeeper-native/project/trees -socket /run/agentkeeper-agents/supervisor/control.sock
+
+[Install]
+WantedBy=multi-user.target
