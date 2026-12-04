@@ -21,7 +21,13 @@ done
 cleanup(){
 	status=$?
 	trap - EXIT
-	if [ "$status" -ne 0 ]; then journalctl -u 'agentkeeper-native-*' --no-pager -n 120 >&2 || :; fi
+	if [ "$status" -ne 0 ]; then
+		journalctl -u 'agentkeeper-native-*' --no-pager -n 120 >&2 || :
+		for role in worker supervisor; do
+			if [ -f "$root/$role/home/fixture.log" ]; then cat "$root/$role/home/fixture.log" >&2; fi
+		done
+		find "$root/project" -maxdepth 4 -printf '%M %u:%g %p\n' >&2 || :
+	fi
 	systemctl stop agentkeeper-native-controller agentkeeper-native-worker agentkeeper-native-supervisor || :
 	rm -f /etc/systemd/system/agentkeeper-native-controller.service /etc/systemd/system/agentkeeper-native-worker.service /etc/systemd/system/agentkeeper-native-supervisor.service
 	rm -rf /etc/systemd/system/agentkeeper-native-controller.service.d
@@ -40,6 +46,9 @@ case " $* " in
 	case "$*" in *'sandbox_mode="workspace-write"'*) printf worker > marker;; esac
 	exit 0;;
 esac
+# 固定応答のみを扱うCI専用ログ。
+exec 2>>"$CODEX_HOME/fixture.log"
+set -x
 cat >/dev/null
 test ! -r /var/lib/agentkeeper-native/controller/secrets/fixture
 test ! -S /var/run/docker.sock
@@ -48,7 +57,7 @@ case " $* " in
 	[ "$(cat stage)" = phase2 ]
 	! touch forbidden
 	! touch /var/lib/agentkeeper-native/project/repo/forbidden
-	git --no-optional-locks status --porcelain
+	git --no-optional-locks status --porcelain >&2
 	test ! -x /var/lib/agentkeeper-native/worker/home
 	printf '%s\n' '{"type":"thread.started","thread_id":"22222222-2222-2222-2222-222222222222"}' '{"type":"item.completed","item":{"type":"agent_message","text":"{\"action\":\"accept\",\"instruction\":\"\",\"reason\":\"verified\"}"}}' '{"type":"turn.completed"}'
 	;;
