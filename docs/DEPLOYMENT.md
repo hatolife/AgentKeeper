@@ -67,3 +67,5 @@ Codex 0.172.0 の実CLI引数試験は成功。Ubuntu CI上の既定Docker制限
 ### ネイティブ実行の候補（未採用）
 
 CIの使い捨てランナーに限り `deploy/test-native-isolation.sh` で異なる専用UID、私有HOME、Controllerの秘密からの分離、Supervisorの作業領域書込み拒否、実Codexの起動検査を確認する。これは実運用向けインストーラーではない。共有Git worktreeの権限継承、ソケット接続権限、systemdの追加隔離、外部通信、認証は別途検証する。既定のコンテナ設定を弱めたり、本番ホストにアカウントを自動作成したりしない。
+
+ネイティブ候補のCIでは別UID、役割別0700 HOME、Controllerの私有秘密、読み取り専用の共有ファイル、実Codex両役割の起動に成功した（https://github.com/hatolife/AgentKeeper/actions/runs/47272240518）。既定Docker側の名前空間拒否は未解決のため同ワークフロー全体はFAIL。対象ホストで共有Git領域、役割別ソケット、systemdの隔離と復旧を確認するまで本番構成には採用しない。

@@ -111,3 +111,12 @@ main 71282ca、CI https://github.com/hatolife/AgentKeeper/actions/runs/472593370
 - Codexイベントと汎用agentイベントのfuzz試験は各5秒指定、実ログの実行回数291598件・154880件（合計446478件）、両方PASS。
 - 64タスク・Worker128ターン・Supervisor64ターン、16タスクごとに状態を再オープンする模擬連続処理PASS。処理時間約582ms、試験内GC後heap 184664→217248 bytes、終了時goroutine 2。短時間fake試験の測定値でありプロセスRSS、長期リーク、実モデル性能を保証しない。
 - 24時間以上の実運用受入、実サービス認証、対象ホスト、実機は別途未完了。
+
+## 2026-12-04: #16 最終品質レビュー（追加）
+
+- a5479e6: エージェントの必須JSONフィールド、null、重複、セッションIDの変更・未確認結果、not_started後のイベント/異常終了、Codex完了後イベントの拒否。CI PASS: https://github.com/hatolife/AgentKeeper/actions/runs/47271428043
+- 5b743b2: 未登録・未完了・循環依存の状態表示、独立タスクと依存解放の回帰。CI PASS: https://github.com/hatolife/AgentKeeper/actions/runs/47271527703
+- 62dd3c9, 8ae614f: Controller Gitフック/fsmonitor無効化、環境変数限定、秘密ファイルのsymlink照合。CI PASS: https://github.com/hatolife/AgentKeeper/actions/runs/47271923187
+- ed83f4e: replace refs無効化、隠蔽indexフラグ拒否、GitHubトークンの秘密ファイル検証統合。CI PASS: https://github.com/hatolife/AgentKeeper/actions/runs/47272168190
+- 25e760b: claim直後・独立検証開始前の取消を検出。一般CI（test、vet、race、build、coverage、fuzz、fake耐久、実Docker fake回帰）PASS: https://github.com/hatolife/AgentKeeper/actions/runs/47272415938
+- 初期品質回帰の対象は上記と前回の短時間fake試験、状態遷移・結果不明操作・完了判定・セッション・導入/更新/復元手順のレビュー。実運用の安全性を保証する監査ではない。共有Git領域と検証コマンドを完全な不信コード実行境界にしないこと、認証情報のない独立環境でコミットを検証することは#11/#17の受入条件に残す。

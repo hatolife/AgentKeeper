@@ -22,3 +22,5 @@ include_reasons=trueの場合に限り、人間待ちのSupervisor報告をDisco
 
 ## 外部死活監視
 heartbeat_url_fileに管理者が指定したHTTPSの監視用URLを0600で保存する。1分間隔でGETし、作業内容は送らない。外部サービス側で途絶時のDiscord Webhook等を設定する。URLや秘密をログに残さない。ホスト停止時にローカルBot自身からは通知できない。
+
+`status`は依存待ち件数を表示し、`blocked`/`tasks`では依存待ち、未登録依存、依存循環を識別する。循環の自動解消や依存の自動削除は行わず、独立した実行可能タスクを継続する。
