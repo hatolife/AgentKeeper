@@ -38,6 +38,7 @@ type endpoint struct {
 	model string
 	root string
 	transport agent.Transport
+	operations operationPolicy
 }
 
 func main(){
@@ -50,13 +51,19 @@ func main(){
 	home:=flag.String("home","/agent/home","private agent home")
 	command:=flag.String("command","/opt/agentkeeper/tools/codex","trusted executable")
 	socket:=flag.String("socket","/run/agentkeeper-agents/worker.sock","Unix socket")
+	gitCommit:=flag.Bool("allow-git-commit",false,"allow fixed local worktree commit")
+	hil:=flag.String("hardware-socket",os.Getenv("AK_WORKER_HARDWARE_SOCKET"),"administrator-approved hardware socket")
 	flag.Parse()
 	ctx,cancel:=signal.NotifyContext(context.Background(),os.Interrupt,syscall.SIGTERM);defer cancel()
-	if err:=run(ctx,*role,*driver,*provider,*model,*root,*home,*command,*socket);err!=nil{log.Print(err);os.Exit(1)}
+	if err:=run(ctx,*role,*driver,*provider,*model,*root,*home,*command,*socket,operationPolicy{gitCommit:*gitCommit,hardwareSocket:*hil});err!=nil{log.Print(err);os.Exit(1)}
 }
 
 // runは役割とバックエンドを起動時の管理者設定に固定する。
-func run(ctx context.Context,role,driver,provider,model,root,home,command,socket string)error{
+func run(ctx context.Context,role,driver,provider,model,root,home,command,socket string,policies ...operationPolicy)error{
+	var ops operationPolicy
+	if len(policies)>0{ops=policies[0]}
+	if (ops.gitCommit||ops.hardwareSocket!="")&&role!="worker"{return errors.New("operations require worker role")}
+	if ops.hardwareSocket!=""&&!filepath.IsAbs(ops.hardwareSocket){return errors.New("absolute hardware socket required")}
 	if os.Geteuid()==0{return errors.New("agent endpoint must run without root")}
 	if role!="worker"&&role!="supervisor"||provider==""||model==""{return errors.New("role, provider and model required")}
 	for _,p:=range []string{root,home,command,socket}{if !filepath.IsAbs(p){return errors.New("absolute paths required")}}
@@ -75,7 +82,7 @@ func run(ctx context.Context,role,driver,provider,model,root,home,command,socket
 	case "command":transport=agent.Command{Executable:command,Home:home,Provider:provider,Model:model}
 	default:return errors.New("invalid driver")
 	}
-	return serve(ctx,socket,endpoint{role:agent.Role(role),provider:provider,model:model,root:root,transport:transport})
+	return serve(ctx,socket,endpoint{role:agent.Role(role),provider:provider,model:model,root:root,transport:transport,operations:ops})
 }
 
 func within(parent,child string)bool{
@@ -125,9 +132,12 @@ func (e endpoint) handle(parent context.Context,c net.Conn){
 		session=id
 		return emit(map[string]string{"type":"session","session_id":id})
 	}
+	if e.role==agent.Worker{r.Prompt+=e.operations.prompt()}
 	result,err:=e.transport.Run(ctx,agent.Request{Role:r.Role,Workspace:workspace,SessionID:r.SessionID,Prompt:r.Prompt,Schema:r.Schema,OnSession:onSession,OnActivity:func(_ string){activity=true;_ = emit(map[string]string{"type":"activity","activity":"agent"})}})
 	if errors.Is(err,engine.ErrNotStarted)&&session==""&&!activity{reject();return}
 	if err!=nil||ctx.Err()!=nil||!json.Valid([]byte(result.Message)){return}
 	if err:=onSession(result.SessionID);err!=nil{return}
+	if e.role==agent.Worker{result.Message=e.operations.apply(ctx,workspace,result.Message)}
+	if ctx.Err()!=nil{return}
 	_ = emit(map[string]any{"type":"result","message":json.RawMessage(result.Message)})
 }

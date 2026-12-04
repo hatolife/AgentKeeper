@@ -18,6 +18,7 @@ const (
 	Blocked Outcome = "blocked"
 	HumanRequired Outcome = "human_required"
 	Retry Outcome = "retry"
+	OperationRequired Outcome = "operation_required"
 )
 
 type WorkerResult struct {
@@ -125,7 +126,7 @@ func (e *Engine) run(ctx context.Context, task state.Task) error {
 			t.Status = state.Queued
 			t.Instruction = "残作業を継続し、完了条件を検証してください。"
 			if t.NoProgress >= e.attempts() { t.Status = state.Review; t.ReviewReason = "repeated lack of progress" }
-		case DecisionRequired, ReportedComplete, Blocked, HumanRequired:
+		case DecisionRequired, ReportedComplete, Blocked, HumanRequired, OperationRequired:
 			t.Status = state.Review
 			t.ReviewReason = string(r.Outcome) + ": " + r.Recommendation
 		case Retry:
