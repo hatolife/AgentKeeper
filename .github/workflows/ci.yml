@@ -20,59 +20,9 @@ jobs:
       - run: go build ./cmd/agentkeeper
       - run: go test -coverprofile=coverage.out ./...
       - run: go tool cover -func=coverage.out
-      - run: go test -run '^
-  docker-smoke:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-      - name: Check Compose availability
-        run: docker compose version
-      - name: Build and test isolated fake agents
-        run: sudo sh deploy/smoke-compose.sh
- -fuzz '^FuzzReadEvents
-  docker-smoke:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-      - name: Check Compose availability
-        run: docker compose version
-      - name: Build and test isolated fake agents
-        run: sudo sh deploy/smoke-compose.sh
- -fuzztime=5s -parallel=2 ./internal/codex
-      - run: go test -run '^
-  docker-smoke:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-      - name: Check Compose availability
-        run: docker compose version
-      - name: Build and test isolated fake agents
-        run: sudo sh deploy/smoke-compose.sh
- -fuzz '^FuzzReadCommandEvents
-  docker-smoke:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-      - name: Check Compose availability
-        run: docker compose version
-      - name: Build and test isolated fake agents
-        run: sudo sh deploy/smoke-compose.sh
- -fuzztime=5s -parallel=2 ./internal/agent
-      - run: go test -count=1 -v -run '^TestFakeQueueEndurance
-  docker-smoke:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-      - name: Check Compose availability
-        run: docker compose version
-      - name: Build and test isolated fake agents
-        run: sudo sh deploy/smoke-compose.sh
- ./internal/engine
+      - run: go test -run '^$' -fuzz '^FuzzReadEvents$' -fuzztime=5s -parallel=2 ./internal/codex
+      - run: go test -run '^$' -fuzz '^FuzzReadCommandEvents$' -fuzztime=5s -parallel=2 ./internal/agent
+      - run: go test -count=1 -v -run '^TestFakeQueueEndurance$' ./internal/engine
   docker-smoke:
     runs-on: ubuntu-latest
     timeout-minutes: 20
