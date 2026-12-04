@@ -7,7 +7,7 @@ set -eu
 bins=$1
 codex=$2
 case "$bins:$codex" in /*:/*) ;; *) exit 1;; esac
-for tool in install getent groupadd useradd setfacl git systemctl; do command -v "$tool" >/dev/null; done
+for tool in install getent groupadd useradd usermod setfacl git systemctl; do command -v "$tool" >/dev/null; done
 for name in agentkeeper agent-proxy agent-endpoint hardware-agent opencode-bridge; do
 	[ -f "$bins/$name" ] && [ -x "$bins/$name" ] || { echo "Missing binary: $name" >&2; exit 1; }
 done
@@ -31,6 +31,9 @@ groupadd --system ak-native-project
 for role in controller worker supervisor; do
 	useradd --system -U -M -d "$root/$role/home" -s /usr/sbin/nologin "ak-native-$role"
 done
+usermod -a -G ak-native-project,ak-native-worker,ak-native-supervisor ak-native-controller
+usermod -a -G ak-native-project ak-native-worker
+usermod -a -G ak-native-project ak-native-supervisor
 install -d -o root -g root -m 0755 "$root" "$opt" "$opt/bin" "$opt/tools"
 install -d -o root -g ak-native-controller -m 0750 "$etc" "$opt/trusted"
 for role in controller worker supervisor; do

@@ -1,0 +1,52 @@
+name: Native systemd compatibility
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'deploy/native/**'
+      - 'deploy/prepare-native.sh'
+      - 'deploy/test-native-systemd.sh'
+      - 'configs/native.example.json'
+      - 'cmd/**'
+      - 'internal/**'
+      - '.github/workflows/native-systemd.yml'
+  pull_request:
+    paths:
+      - 'deploy/native/**'
+      - 'deploy/prepare-native.sh'
+      - 'deploy/test-native-systemd.sh'
+      - 'configs/native.example.json'
+      - 'cmd/**'
+      - 'internal/**'
+      - '.github/workflows/native-systemd.yml'
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Prepare fixture tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends bubblewrap acl
+          npm install --prefix "$RUNNER_TEMP/ak-native-codex" --no-audit --no-fund @openai/codex@0.172.0
+          bin="$(find "$RUNNER_TEMP/ak-native-codex/node_modules" -type f -name codex -executable | head -n 1)"
+          test -n "$bin"
+          install -m 0755 "$bin" "$RUNNER_TEMP/ak-native-codex/codex"
+          mkdir "$RUNNER_TEMP/ak-native-bin"
+          for name in agentkeeper agent-proxy agent-endpoint hardware-agent opencode-bridge; do
+            CGO_ENABLED=0 go build -trimpath -o "$RUNNER_TEMP/ak-native-bin/$name" "./cmd/$name"
+          done
+      - name: Installed services and real CLI startup
+        run: sudo env GITHUB_ACTIONS=true sh deploy/test-native-systemd.sh "$RUNNER_TEMP/ak-native-bin" "$RUNNER_TEMP/ak-native-codex/codex"

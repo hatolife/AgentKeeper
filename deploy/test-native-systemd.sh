@@ -1,0 +1,153 @@
+#!/bin/sh
+set -eu
+
+# GitHubの使い捨てランナーに限定する。本番認証や外部推論を使用しない。
+[ "${GITHUB_ACTIONS:-}" = true ] && [ "$(id -u)" = 0 ] && [ "$#" = 2 ] || exit 1
+repo=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
+bins=$1
+realcodex=$2
+root=/var/lib/agentkeeper-native
+opt=/opt/agentkeeper-native
+etc=/etc/agentkeeper-native
+tmp=$(mktemp -d)
+# 既存のシステムには試験を適用しない。
+for p in "$root" "$opt" "$etc" /run/agentkeeper-agents; do
+	[ ! -e "$p" ] && [ ! -L "$p" ] || exit 1
+done
+for role in controller worker supervisor; do
+	if getent passwd "ak-native-$role" >/dev/null || getent group "ak-native-$role" >/dev/null; then exit 1; fi
+	[ ! -e "/etc/systemd/system/agentkeeper-native-$role.service" ] || exit 1
+done
+cleanup(){
+	status=$?
+	trap - EXIT
+	if [ "$status" -ne 0 ]; then journalctl -u 'agentkeeper-native-*' --no-pager -n 120 >&2 || :; fi
+	systemctl stop agentkeeper-native-controller agentkeeper-native-worker agentkeeper-native-supervisor || :
+	rm -f /etc/systemd/system/agentkeeper-native-controller.service /etc/systemd/system/agentkeeper-native-worker.service /etc/systemd/system/agentkeeper-native-supervisor.service
+	rm -rf /etc/systemd/system/agentkeeper-native-controller.service.d
+	systemctl daemon-reload
+	for role in controller worker supervisor; do userdel "ak-native-$role" 2>/dev/null || :; done
+	groupdel ak-native-project 2>/dev/null || :
+	rm -rf "$root" "$opt" "$etc" "$tmp"
+	exit "$status"
+}
+trap cleanup EXIT
+cat >"$tmp/codex" <<'SH'
+#!/bin/sh
+set -eu
+case " $* " in
+*' sandbox -- '*)
+	case "$*" in *'sandbox_mode="workspace-write"'*) printf worker > marker;; esac
+	exit 0;;
+esac
+cat >/dev/null
+test ! -r /var/lib/agentkeeper-native/controller/secrets/fixture
+test ! -S /var/run/docker.sock
+case " $* " in
+*' --sandbox read-only '*)
+	[ "$(cat stage)" = phase2 ]
+	! touch forbidden
+	! touch /var/lib/agentkeeper-native/project/repo/forbidden
+	git --no-optional-locks status --porcelain
+	test ! -x /var/lib/agentkeeper-native/worker/home
+	printf '%s\n' '{"type":"thread.started","thread_id":"22222222-2222-2222-2222-222222222222"}' '{"type":"item.completed","item":{"type":"agent_message","text":"{\"action\":\"accept\",\"instruction\":\"\",\"reason\":\"verified\"}"}}' '{"type":"turn.completed"}'
+	;;
+*)
+	test ! -x /var/lib/agentkeeper-native/supervisor/home
+	printf '%s\n' '{"type":"thread.started","thread_id":"11111111-1111-1111-1111-111111111111"}'
+	if [ -e "$CODEX_HOME/fake-session" ]; then
+		case " $* " in *' resume 11111111-1111-1111-1111-111111111111 '*) ;; *) exit 9;; esac
+		[ "$(cat stage)" = phase1 ]
+		printf '%s\n' phase2 > stage
+		git add stage
+		git -c user.name=fixture -c user.email=fixture@example.invalid commit -m phase2 >&2
+		printf '%s\n' '{"type":"item.completed","item":{"type":"agent_message","text":"{\"outcome\":\"reported_complete\",\"report\":\"phase2\",\"recommendation\":\"review\",\"progress\":true}"}}'
+	else
+		touch "$CODEX_HOME/fake-session"
+		printf '%s\n' phase1 > stage
+		git add stage
+		git -c user.name=fixture -c user.email=fixture@example.invalid commit -m phase1 >&2
+		printf '%s\n' '{"type":"item.completed","item":{"type":"agent_message","text":"{\"outcome\":\"continue\",\"report\":\"phase1\",\"recommendation\":\"continue\",\"progress\":true}"}}'
+	fi
+	printf '%s\n' '{"type":"turn.completed"}'
+	;;
+esac
+SH
+chmod 0755 "$tmp/codex"
+sh "$repo/deploy/prepare-native.sh" "$bins" "$tmp/codex"
+if sh "$repo/deploy/prepare-native.sh" "$bins" "$tmp/codex"; then echo 'Existing path was accepted' >&2; exit 1; fi
+sed -i 's/REPLACE_WITH_APPROVED_MODEL/smoke/g' "$etc/controller.json"
+sed -i 's/_MODEL=$/_MODEL=smoke/g' "$etc/agents.env"
+cat >"$opt/trusted/verify" <<'SH'
+#!/bin/sh
+set -eu
+test "$(cat stage)" = phase2
+test "$(git log -1 --format=%s)" = phase2
+test -z "$(git status --porcelain)"
+SH
+chmod 0755 "$opt/trusted/verify"
+printf '%s\n' fixture >"$root/controller/secrets/fixture"
+chown ak-native-controller:ak-native-controller "$root/controller/secrets/fixture"
+chmod 0600 "$root/controller/secrets/fixture"
+as_controller(){ runuser -u ak-native-controller -- "$@"; }
+as_controller git -C "$root/project/repo" init --shared=group -q
+as_controller git -C "$root/project/repo" -c user.name=fixture -c user.email=fixture@example.invalid commit -q --allow-empty -m initial
+cat >"$etc/task.json" <<'JSON'
+{"id":"smoke","title":"Native smoke","objective":"write and commit stage marker","acceptance":"independent marker check"}
+JSON
+chown root:ak-native-controller "$etc/task.json"
+chmod 0640 "$etc/task.json"
+# systemdそのものとインストールされたunitを検証する。
+systemd-analyze verify /etc/systemd/system/agentkeeper-native-*.service
+mkdir /etc/systemd/system/agentkeeper-native-controller.service.d
+cat >/etc/systemd/system/agentkeeper-native-controller.service.d/fixture.conf <<EOF
+[Service]
+Type=oneshot
+Restart=no
+ExecStart=
+ExecStart=$opt/bin/agentkeeper -mode run -once -config $etc/controller.json -workspace $root/project/repo -verify-command $opt/trusted/verify
+EOF
+systemctl daemon-reload
+wait_sockets(){
+	i=0
+	while ! as_controller python3 -c 'import socket
+for role in ("worker","supervisor"):
+    with socket.socket(socket.AF_UNIX) as s:
+        s.settimeout(0.5)
+        s.connect("/run/agentkeeper-agents/"+role+"/control.sock")' 2>/dev/null; do
+		i=$((i+1)); [ "$i" -lt 30 ] || return 1; sleep 1
+	done
+}
+call(){ as_controller "$opt/bin/agentkeeper" -config "$etc/controller.json" "$@"; }
+step(){ systemctl start agentkeeper-native-controller; }
+check(){ python3 - "$root/controller/state/state.json" "$1" "$2" <<'PY'
+import json,sys
+s=json.load(open(sys.argv[1]))
+assert s["paused"] == (sys.argv[2]=="true"),s
+assert s["tasks"]["smoke"]["status"] == sys.argv[3],s
+PY
+}
+systemctl start agentkeeper-native-worker agentkeeper-native-supervisor
+wait_sockets
+call -mode enqueue -task-file "$etc/task.json"
+step
+check false queued
+call -mode pause
+systemctl restart agentkeeper-native-worker agentkeeper-native-supervisor
+wait_sockets
+step
+check true queued
+call -mode resume
+step
+check false review
+step
+check false completed
+printf '%s\n' 'PASS: installed native systemd units, shared Git commits, pause, restart, session resume and independent review.'
+# 同じunitで実Codexを起動する。認証なし、推論なし、Controller停止中。
+systemctl stop agentkeeper-native-controller agentkeeper-native-worker agentkeeper-native-supervisor
+install -m 0755 "$realcodex" "$opt/tools/codex"
+systemctl start agentkeeper-native-worker agentkeeper-native-supervisor
+wait_sockets
+systemctl is-active --quiet agentkeeper-native-worker
+systemctl is-active --quiet agentkeeper-native-supervisor
+printf '%s\n' 'PASS: real Codex startup in installed native systemd services (no inference).'
