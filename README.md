@@ -18,6 +18,7 @@ Keep agents working.
 - [OpenCode接続](docs/OPENCODE.md)
 - [Hardware Agent](docs/HARDWARE_AGENT.md)
 - [Docker運用](docs/DEPLOYMENT.md)
+- [Native systemd代替構成](docs/NATIVE_DEPLOYMENT.md)
 - [実環境受入チェックリスト](docs/ACCEPTANCE.md)
 
 ## チケット

@@ -1,0 +1,64 @@
+# Native systemd導入候補 (#17)
+
+既定Docker内のCodex sandboxがbubblewrapの名前空間作成拒否で起動できない場合の代替案。Docker側の安全設定を変えない。Linux専用ホストに3つの専用UIDで実行する。実運用への採用は管理者が決定し、対象ホストで受入する。単一の信頼済みプロジェクト用で、任意の不信プロジェクトをマルチテナント隔離する仕組みではない。
+
+## 構成
+
+| サービス | 書込み領域 | 接続 |
+|---|---|---|
+| Controller | controller/state・home、共有project | 両endpoint、承認済みGitHub/Discord |
+| Worker | worker/home、共有project | 自分のsocket、承認済みAI |
+| Supervisor | supervisor/homeのみ | 自分のsocket、承認済みAI |
+
+systemdのProtectSystem=strict・限定ReadWritePaths、専用UID、NoNewPrivileges、空のcapability、PrivateDevices/PrivateTmp/ProtectHomeを使用する。Supervisorの共有projectは読取り専用。ControllerとWorkerはGit共通領域を共有するので信頼境界ではない。秘密はController専用領域、各エージェントの認証は専用HOME。ソケットは各roleグループで制限し、Controllerのみ両roleグループへ参加する。Docker等の管理ソケットを隠す。ホスト全体の読取り隔離、ネットワーク送信先制御、独立した不信コードの実行は別途管理者が設計する。専用ホスト以外へ安易に導入しない。
+
+## 新規導入（管理者が明示的に実行）
+
+Debian/Ubuntuのsystemd、Git（safe.directoryのディレクトリ/*指定対応版）、acl、bubblewrap、Python3を準備する。公式CLIを固定バージョンで取得・確認する。権限を変えるホストのsysctl、AppArmor、seccompの設定変更はこのスクリプトでは行わない。
+
+~~~sh
+mkdir -p bin
+for name in agentkeeper agent-proxy agent-endpoint hardware-agent opencode-bridge; do
+	go build -trimpath -o "bin/$name" "./cmd/$name"
+done
+sudo sh deploy/prepare-native.sh "$(pwd)/bin" /absolute/path/to/approved/codex
+~~~
+
+固定の新規パスは /var/lib/agentkeeper-native、/opt/agentkeeper-native、/etc/agentkeeper-native。既存パス・既存UID名・既存unitを拒否し、自動削除や既存プロジェクトのchownを行わない。サービスはまだ起動・enableしない。途中失敗時は作成済み項目を管理者が確認する。再実行で上書きしない。
+
+専用project/repoに対象Gitを用意する。Controller専用UIDでclone/initし、core.sharedRepository=groupを設定する。project/treesは新規空ディレクトリ。Gitの共有グループとデフォルトACLを保持する。Workerが作成したファイルの権限がControllerの検証を妨げる場合は完了扱いせず調査する。
+
+~~~sh
+sudo -u ak-native-controller -H git -C /var/lib/agentkeeper-native/project/repo config core.sharedRepository group
+~~~
+
+/etc/agentkeeper-native/controller.jsonの両roleのprovider/modelと、agents.envの対応値を一致させる。agents.envは単純なKEY=VALUE形式、モデルは空のままでは起動不可。Codexは専用HOMEをCODEX_HOMEにして公式のChatGPTログインを各roleで行う。OpenCode等を使用する場合も管理者がroot所有のCLIと役割別設定を用意する。Controllerの独立検証はroot管理の /opt/agentkeeper-native/trusted/verify を作成する。検証コマンドで不信なリポジトリのコードをController権限で実行しない。
+
+~~~sh
+sudo sh deploy/preflight-native.sh
+sudo systemctl start agentkeeper-native-worker agentkeeper-native-supervisor
+sudo systemctl status agentkeeper-native-worker agentkeeper-native-supervisor
+~~~
+
+両endpointの起動時sandbox検査が成功し、対象ホストのrole隔離試験が通るまではControllerを開始しない。初回のタスクは専用の無害な試験リポジトリとし、実サービス送信・課金は承認範囲内のみ。
+
+~~~sh
+sudo systemctl start agentkeeper-native-controller
+sudo journalctl -u agentkeeper-native-controller -f
+~~~
+
+## 停止・復旧
+
+管理者が明示的に停止する場合はControllerから停止し、必要に応じendpointを止める。停止/再開・handoffのCLIはController停止中に専用UIDで実行する。状態ファイルやHOMEを削除しない。systemdは異常終了を再起動するが、管理者の明示的stopは再起動しない。sandbox検査が失敗するとendpointは起動を拒否する。
+
+~~~sh
+sudo systemctl stop agentkeeper-native-controller
+sudo -u ak-native-controller -H /opt/agentkeeper-native/bin/agentkeeper -config /etc/agentkeeper-native/controller.json -mode status
+sudo systemctl stop agentkeeper-native-worker agentkeeper-native-supervisor
+~~~
+
+起動時の自動復帰は対象ホスト受入後にのみ管理者が3 unitをenableする。バックアップは[DEPLOYMENT.md](DEPLOYMENT.md)と同様、パス、UID/GID、ACL、状態、専用HOME、Git共通領域、設定を保存する。既存のDocker運用からの移行ではプロファイルと作業パスの変化を明示handoffし、古いセッションを誤再開しない。nativeサービスに実機デバイスを直接公開しない。Hardware Agentの限定socketを接続する場合は別の管理者設定と受入が必要。
+
+## 検証
+
+`deploy/test-native-systemd.sh` は使い捨てCI runner専用。インストール・既存領域拒否・systemdサービス・Git worktree・模擬セッション再開・停止保持・独立レビュー・実Codex起動を検証する。実認証、実モデル、物理機器は使用しない。CI成功の確認前に本番利用可能とは扱わない。

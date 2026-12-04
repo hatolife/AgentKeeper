@@ -71,3 +71,5 @@ CIの使い捨てランナーに限り `deploy/test-native-isolation.sh` で異�
 ネイティブ候補のCIでは別UID、役割別0700 HOME、Controllerの私有秘密、読み取り専用の共有ファイル、実Codex両役割の起動に成功した（https://github.com/hatolife/AgentKeeper/actions/runs/47272240518）。既定Docker側の名前空間拒否は未解決のため同ワークフロー全体はFAIL。対象ホストで共有Git領域、役割別ソケット、systemdの隔離と復旧を確認するまで本番構成には採用しない。
 
 同時起動時もControllerの各ソケットへの接続と役割間の相互接続拒否が確認できた（https://github.com/hatolife/AgentKeeper/actions/runs/47272686857/job/144838850690）。代替配置を採用する場合は役割別UIDとソケット専用グループを維持し、Controllerだけを両ソケットの許可グループへ追加する。共有プロジェクト用グループはソケット用グループと区別し、Supervisorの書込み禁止はファイル権限に加え読取り専用マウント等で維持する。実際のGit worktree作成・セッションのパス・systemdによる再起動と停止、認証境界を対象ホスト上で検証する。テスト用スクリプトは本番に実行しない。
+
+管理者が明示的に選択するnative systemdの新規導入候補を [NATIVE_DEPLOYMENT.md](NATIVE_DEPLOYMENT.md) に追加した。Docker既定構成は変更しない。CIと対象ホストの受入成功を採用条件とする。
