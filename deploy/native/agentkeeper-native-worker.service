@@ -33,7 +33,7 @@ RuntimeDirectory=agentkeeper-agents/worker
 RuntimeDirectoryMode=0750
 ReadWritePaths=/var/lib/agentkeeper-native/worker/home /var/lib/agentkeeper-native/project
 InaccessiblePaths=/var/lib/agentkeeper-native/controller /var/lib/agentkeeper-native/supervisor /etc/agentkeeper-native -/run/agentkeeper-agents/supervisor
-ExecStart=/var/lib/agentkeeper-native/install/bin/agent-endpoint -role worker -driver ${AK_WORKER_DRIVER} -provider ${AK_WORKER_PROVIDER} -model ${AK_WORKER_MODEL} -command ${AK_WORKER_COMMAND} -home /var/lib/agentkeeper-native/worker/home -workspace-root /var/lib/agentkeeper-native/project/trees -socket /run/agentkeeper-agents/worker/control.sock
+ExecStart=/var/lib/agentkeeper-native/install/bin/agent-endpoint -role worker -allow-git-commit -driver ${AK_WORKER_DRIVER} -provider ${AK_WORKER_PROVIDER} -model ${AK_WORKER_MODEL} -command ${AK_WORKER_COMMAND} -home /var/lib/agentkeeper-native/worker/home -workspace-root /var/lib/agentkeeper-native/project/trees -socket /run/agentkeeper-agents/worker/control.sock
 
 [Install]
 WantedBy=multi-user.target

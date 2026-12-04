@@ -43,6 +43,7 @@ services:
       - agent-endpoint
       - -role
       - worker
+      - -allow-git-commit
       - -driver
       - '${AK_WORKER_DRIVER:-codex}'
       - -provider

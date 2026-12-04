@@ -91,21 +91,27 @@ case " $* " in
 	;;
 *)
 	test ! -x /var/lib/agentkeeper-native/supervisor/home
-	printf '%s\n' '{"method":"execute","id":"fixture-hil","device":"fixture","action":"test"}' | /var/lib/agentkeeper-native/install/bin/hardware-agent -mode call >&2
 	printf '%s\n' '{"type":"thread.started","thread_id":"11111111-1111-1111-1111-111111111111"}'
 	if [ -e "$CODEX_HOME/fake-session" ]; then
 		case " $* " in *' resume 11111111-1111-1111-1111-111111111111 '*) ;; *) exit 9;; esac
-		[ "$(cat stage)" = phase1 ]
-		printf '%s\n' phase2 > stage
-		git add stage
-		git -c user.name=fixture -c user.email=fixture@example.invalid commit -m phase2 >&2
-		printf '%s\n' '{"type":"item.completed","item":{"type":"agent_message","text":"{\"outcome\":\"reported_complete\",\"report\":\"phase2\",\"recommendation\":\"review\",\"progress\":true}"}}'
+		case "$(cat stage)" in
+		phase1)
+			printf '%s\n' phase2 > stage
+			printf '%s\n' '{"type":"item.completed","item":{"type":"agent_message","text":"{\"outcome\":\"operation_required\",\"report\":\"phase2\",\"recommendation\":\"{\\\"kind\\\":\\\"git_commit\\\",\\\"paths\\\":[\\\"stage\\\"],\\\"message\\\":\\\"phase2\\\"}\",\"progress\":true}"}}'
+			;;
+		phase2)
+			if [ ! -e "$CODEX_HOME/hil-requested" ]; then
+				touch "$CODEX_HOME/hil-requested"
+				printf '%s\n' '{"type":"item.completed","item":{"type":"agent_message","text":"{\"outcome\":\"operation_required\",\"report\":\"test\",\"recommendation\":\"{\\\"kind\\\":\\\"hardware_execute\\\",\\\"id\\\":\\\"fixture-hil\\\",\\\"device\\\":\\\"fixture\\\",\\\"action\\\":\\\"test\\\",\\\"artifact\\\":\\\"\\\"}\",\"progress\":true}"}}'
+			else
+				printf '%s\n' '{"type":"item.completed","item":{"type":"agent_message","text":"{\"outcome\":\"reported_complete\",\"report\":\"phase2\",\"recommendation\":\"review\",\"progress\":true}"}}'
+			fi
+			;;
+		esac
 	else
 		touch "$CODEX_HOME/fake-session"
 		printf '%s\n' phase1 > stage
-		git add stage
-		git -c user.name=fixture -c user.email=fixture@example.invalid commit -m phase1 >&2
-		printf '%s\n' '{"type":"item.completed","item":{"type":"agent_message","text":"{\"outcome\":\"continue\",\"report\":\"phase1\",\"recommendation\":\"continue\",\"progress\":true}"}}'
+		printf '%s\n' '{"type":"item.completed","item":{"type":"agent_message","text":"{\"outcome\":\"operation_required\",\"report\":\"phase1\",\"recommendation\":\"{\\\"kind\\\":\\\"git_commit\\\",\\\"paths\\\":[\\\"stage\\\"],\\\"message\\\":\\\"phase1\\\"}\",\"progress\":true}"}}'
 	fi
 	printf '%s\n' '{"type":"turn.completed"}'
 	;;
@@ -114,7 +120,7 @@ SH
 chmod 0755 "$tmp/codex"
 sh "$repo/deploy/prepare-native.sh" "$bins" "$tmp/codex"
 if sh "$repo/deploy/prepare-native.sh" "$bins" "$tmp/codex"; then echo 'Existing path was accepted' >&2; exit 1; fi
-sed -i 's/REPLACE_WITH_APPROVED_MODEL/smoke/g' "$etc/controller.json"
+sed -i 's/REPLACE_WITH_APPROVED_MODEL/smoke/g; s/"max_attempts":[[:space:]]*[0-9][0-9]*/"max_attempts": 10/' "$etc/controller.json"
 sed -i 's/_MODEL=$/_MODEL=smoke/g' "$etc/agents.env"
 cat >"$opt/trusted/verify" <<'SH'
 #!/bin/sh
@@ -194,6 +200,10 @@ wait_sockets
 step
 check true queued
 call -mode resume
+step
+check false queued
+step
+check false queued
 step
 check false review
 step

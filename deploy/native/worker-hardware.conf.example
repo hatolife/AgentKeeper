@@ -5,3 +5,5 @@ After=agentkeeper-native-hardware.service
 
 [Service]
 SupplementaryGroups=agentkeeper-hil
+
+Environment=AK_WORKER_HARDWARE_SOCKET=/run/agentkeeper-hardware/control.sock
