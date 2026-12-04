@@ -31,7 +31,7 @@ docker compose ps
 docker compose logs -f controller
 ~~~
 
-config/task.jsonはローカル登録タスクの例（configs/task.example.jsonを参照）。GitHubタスク連携時は手動投入不要。Worker固有のビルドツールは管理者が別の派生イメージとして追加する。基本イメージはGoバイナリ、Git、SSHクライアント、CA証明書を含むだけで、KeyCore専用のSDKやクロスコンパイラは含まない。
+config/task.jsonはローカル登録タスクの例（configs/task.example.jsonを参照）。GitHubタスク連携時は手動投入不要。Worker固有のビルドツールは管理者が別の派生イメージとして追加する。基本イメージはGoバイナリ、Git、SSHクライアント、CA証明書、Codex用bubblewrapを含むが、KeyCore専用のSDKやクロスコンパイラは含まない。
 
 ## 再構築と復旧
 - コンテナ再作成前にControllerを停止する。作業中断時は状態機械が結果不明を照合する。セッション・作業ツリー・状態ディレクトリは削除しない。
@@ -48,3 +48,9 @@ compose.hardware.yamlを追加した場合のみWorkerへ限定ソケットを�
 ## 試験
 deploy/smoke-compose.shは専用の一時ディレクトリ・専用Composeプロジェクト・fake CLIだけを使用し、セッション再開、pause保持、コンテナ再作成、独立検証を確認する。LinuxホストでDocker、Git、Python3を利用可能な管理者が明示的に実行する。実AI認証や実機は使わない。
 GitHub ActionsのUbuntu runnerで実Docker Composeによるfakeスモーク試験が成功した（[実行結果](https://github.com/hatolife/AgentKeeper/actions/runs/47255655111)）。本番ホスト上のsystemd起動、Codex/OpenCode実接続・実CLI隔離は#11で受入確認する。
+
+## Codexのネイティブサンドボックス互換性 (#17)
+
+Codex 0.172.0 の実CLI引数試験は成功。Ubuntu CI上の既定Docker制限ではbubblewrapによる名前空間作成が拒否された（[試験結果](https://github.com/hatolife/AgentKeeper/actions/runs/47257847251)）。bubblewrapは基本イメージに追加済み。agent-endpointのCodexドライバーは起動時に認証不要の固定コマンドを実行して、Workerの書込み・Supervisorの書込み拒否を役割ごとに検査する。検査失敗時は起動せず、Controller側は接続前失敗として扱う。OpenCode等のcommandドライバーの設定には影響しない。
+
+実環境のCodex運用開始前に、管理者はホストのカーネル・コンテナランタイム・名前空間制約を確認する。特権化、seccomp/AppArmor全解除、サンドボックス無効化は自動で行わない。非特権ホスト上でのnative隔離も候補として認証不要の診断を実施するが、別構成への変更・安全境界の変更は別途評価する。実サンドボックス試験が通らなければ本番Codexタスクを開始しない。

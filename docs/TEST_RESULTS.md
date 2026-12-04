@@ -89,3 +89,9 @@ Linux amd64の単体Controller、1秒ポーリング、5秒監視閾値、未登
 ## 2026-12-04: #12 準備スクリプト回帰試験
 
 main 77c57e3、CI https://github.com/hatolife/AgentKeeper/actions/runs/47257226265 のtest・docker-smoke両ジョブがPASS。新規専用領域作成、既存領域拒否、管理者所有の設定、preflightを実Composeスモークに組み込んだ。実運用ホストへの導入、認証、実機は未実施。
+
+## 2026-12-04: #17 Codex実CLIとnative sandbox
+
+- 90f5286: 実Codex 0.172.0のexec/resume引数はPASS。native sandboxはbubblewrap不足でFAIL。https://github.com/hatolife/AgentKeeper/actions/runs/47257611598
+- 276dc21: bubblewrap追加、実配置に近いHOME/作業ルートで再試験。引数PASS、native sandbox FAIL（bwrap: No permissions to create new namespace）。Go/fake Docker回帰PASS。https://github.com/hatolife/AgentKeeper/actions/runs/47257847251
+- 233a507: Codex endpoint起動時の認証不要の隔離検査と失敗時起動拒否、fake回帰、非特権ホストでの追加診断を実装。CI https://github.com/hatolife/AgentKeeper/actions/runs/47258243301 と https://github.com/hatolife/AgentKeeper/actions/runs/47258243329 は結果確認待ち。安全境界の変更なし。#17で継続。
