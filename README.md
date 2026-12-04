@@ -13,6 +13,7 @@ Keep agents working.
 - [人間向け作業依頼書](docs/HUMAN_REQUESTS.md)
 - [マルチエージェント設計](docs/AGENT_BACKENDS.md)
 - [GitHub連携](docs/GITHUB_TASKS.md)
+- [監視・Discord](docs/DISCORD.md)
 
 ## チケット
 

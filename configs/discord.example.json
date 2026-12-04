@@ -1,0 +1,15 @@
+{
+	"state_dir": "/var/lib/agentkeeper/state",
+	"discord": {
+		"guild_id": "111111111111111111",
+		"channel_id": "222222222222222222",
+		"bot_id": "333333333333333333",
+		"allowed_users": ["444444444444444444"],
+		"alert_user_id": "444444444444444444",
+		"token_file": "/run/secrets/discord-token",
+		"poll_seconds": 10,
+		"report_seconds": 1800,
+		"include_reasons": false
+	},
+	"heartbeat_url_file": "/run/secrets/heartbeat-url"
+}

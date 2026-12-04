@@ -14,6 +14,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/hatolife/AgentKeeper/internal/agent"
+	"github.com/hatolife/AgentKeeper/internal/control"
 	"github.com/hatolife/AgentKeeper/internal/checks"
 	"github.com/hatolife/AgentKeeper/internal/config"
 	"github.com/hatolife/AgentKeeper/internal/engine"
@@ -127,6 +129,7 @@ func serve(ctx context.Context,cfg config.Config,store *state.Store,o options)er
 	dir,err = filepath.EvalSymlinks(dir)
 	if err != nil { return err }
 	if _,err := os.Stat(filepath.Join(dir,".git")); err != nil { return fmt.Errorf("workspace must be a Git repository: %w",err) }
+	workCtx:=ctx
 	workspace := func(state.Task)(string,error){ return dir,nil }
 	roots := []string{dir}
 	if cfg.WorktreeRoot != "" {
@@ -136,7 +139,7 @@ func serve(ctx context.Context,cfg config.Config,store *state.Store,o options)er
 		if pathWithin(dir,root) || pathWithin(root,dir) { return fmt.Errorf("repository and worktree root must be disjoint") }
 		roots = append(roots,root)
 		manager := worktree.Manager{Repository:dir,Root:root,Base:cfg.BaseRef}
-		workspace = func(t state.Task)(string,error){ return manager.Ensure(ctx,t.ID) }
+		workspace = func(t state.Task)(string,error){ return manager.Ensure(workCtx,t.ID) }
 	}
 	stateDir,err := filepath.Abs(cfg.StateDir)
 	if err != nil { return err }
@@ -166,12 +169,25 @@ func serve(ctx context.Context,cfg config.Config,store *state.Store,o options)er
 	supervisor.RequireWorkspaceHandoff = cfg.WorktreeRoot != ""
 	verification := checks.Commands{Workspace:workspace,VerifyCommand:o.verifyCommand,ReconcileCommand:o.reconcileCommand,ProgressCommand:o.progressCommand}
 	e := engine.Engine{Store:store,Worker:worker,Supervisor:supervisor,Checks:publicationChecks{Commands:verification,store:store},MaxAttempts:cfg.MaxAttempts}
+	controller:=&control.Controller{Store:store}
+	watch:=&control.Watch{}
+	e.OnStart=func(t state.Task){watch.Start(t,time.Now())}
+	e.OnFinish=func(t state.Task){watch.Finish(t,time.Now())}
+	worker.OnActivity=func(id string,_ agent.Role,_ string){watch.Activity(id,time.Now())}
+	supervisor.OnActivity=worker.OnActivity
+	e.Worker,e.Supervisor=worker,supervisor
+	stopMonitoring:=startMonitoring(ctx,cfg,controller,watch,roots)
+	defer stopMonitoring()
 	var eligible map[string]bool
 	var nextPoll,nextPublish time.Time
 	e.Eligible=func(t state.Task)bool{return t.SourceIssue==0 || eligible[t.ID]}
 	for {
+		worked,err:=func()(bool,error){
+			cycleCtx,finish:=controller.Begin(ctx)
+			defer finish()
+			workCtx=cycleCtx
 		if cfg.GitHub!=nil && !time.Now().Before(nextPoll){
-			pollCtx,cancel:=context.WithTimeout(ctx,30*time.Second)
+			pollCtx,cancel:=context.WithTimeout(cycleCtx,30*time.Second)
 			source,err=githubSource(pollCtx,*cfg.GitHub,dir,roots)
 			if err==nil{eligible,err=source.Sync(pollCtx,store,time.Now())}
 			cancel()
@@ -179,11 +195,12 @@ func serve(ctx context.Context,cfg config.Config,store *state.Store,o options)er
 			nextPoll=time.Now().Add(time.Duration(cfg.PollSeconds)*time.Second)
 		}
 		if source!=nil && !time.Now().Before(nextPublish){
-			if err:=publishPending(ctx,store,source,eligible);err!=nil{return err}
+			if err:=publishPending(cycleCtx,store,source,eligible);err!=nil{return false,err}
 			nextPublish=time.Now().Add(time.Minute)
 		}
-		worked,err := e.Step(ctx)
-		if errors.Is(err,context.Canceled) && ctx.Err() != nil { return nil }
+		return e.Step(cycleCtx)
+		}()
+		if errors.Is(err,context.Canceled) { if ctx.Err()!=nil{return nil};err=nil }
 		if err != nil { return err }
 		if o.once || ctx.Err() != nil { return nil }
 		if worked { continue }
