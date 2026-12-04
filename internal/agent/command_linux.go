@@ -14,6 +14,8 @@ import (
 	"syscall"
 	"time"
 	"unicode"
+
+	"github.com/hatolife/AgentKeeper/internal/engine"
 )
 
 // Commandは管理者が配置した外部エージェントブリッジを実行する。
@@ -75,7 +77,7 @@ func (c Command) Run(ctx context.Context, req Request) (Result,error) {
 	cmd.WaitDelay = 5*time.Second
 	pipe,err := cmd.StdoutPipe()
 	if err != nil { return Result{},err }
-	if err := cmd.Start(); err != nil { return Result{},err }
+	if err := cmd.Start(); err != nil { return Result{},fmt.Errorf("%w: %v",engine.ErrNotStarted,err) }
 	result,parseErr := readCommandEvents(pipe,req)
 	if parseErr != nil { cancel() }
 	waitErr := cmd.Wait()
@@ -99,17 +101,21 @@ func readCommandEvents(r io.Reader, req Request) (Result,error) {
 	result := Result{SessionID:req.SessionID}
 	scanner := bufio.NewScanner(r)
 	scanner.Buffer(make([]byte,4096),4<<20)
-	seenSession,done := false,false
+	seenSession,done,seenActivity := false,false,false
 	for scanner.Scan() {
 		var ev commandEvent
 		if err := json.Unmarshal(scanner.Bytes(),&ev); err != nil || done { return result,fmt.Errorf("invalid agent event stream") }
 		switch ev.Type {
+		case "not_started":
+			if seenSession || seenActivity { return result,fmt.Errorf("not_started after agent activity") }
+			return result,fmt.Errorf("%w: external agent unavailable",engine.ErrNotStarted)
 		case "session":
 			if seenSession || !validSessionID(ev.SessionID) || (result.SessionID != "" && result.SessionID != ev.SessionID) { return result,fmt.Errorf("unexpected agent session") }
 			result.SessionID = ev.SessionID
 			seenSession = true
 			if req.OnSession != nil { if err := req.OnSession(ev.SessionID); err != nil { return result,err } }
 		case "activity":
+			seenActivity = true
 			if req.OnActivity != nil { req.OnActivity(ev.Type) }
 		case "result":
 			if !seenSession || !json.Valid(ev.Message) || len(ev.Message) == 0 || ev.Message[0] != '{' { return result,fmt.Errorf("invalid agent result") }

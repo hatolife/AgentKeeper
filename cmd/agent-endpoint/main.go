@@ -103,9 +103,10 @@ func (e endpoint) handle(parent context.Context,c net.Conn){
 	var r request
 	d:=json.NewDecoder(bytes.NewReader(data));d.DisallowUnknownFields()
 	if d.Decode(&r)!=nil||d.Decode(new(any))!=io.EOF{return}
-	if r.Version!=1||r.Role!=e.role||r.Provider!=e.provider||r.Model!=e.model||!filepath.IsAbs(r.Workspace)||strings.TrimSpace(r.Prompt)==""||!json.Valid(r.Schema){return}
-	workspace,err:=filepath.EvalSymlinks(r.Workspace);if err!=nil||workspace==e.root||!within(e.root,workspace){return}
-	if _,err:=os.Stat(filepath.Join(workspace,".git"));err!=nil{return}
+	reject:=func(){_ = c.SetWriteDeadline(time.Now().Add(time.Second));_ = json.NewEncoder(c).Encode(map[string]string{"type":"not_started"})}
+	if r.Version!=1||r.Role!=e.role||r.Provider!=e.provider||r.Model!=e.model||!filepath.IsAbs(r.Workspace)||strings.TrimSpace(r.Prompt)==""||!json.Valid(r.Schema){reject();return}
+	workspace,err:=filepath.EvalSymlinks(r.Workspace);if err!=nil||workspace==e.root||!within(e.root,workspace){reject();return}
+	if _,err:=os.Stat(filepath.Join(workspace,".git"));err!=nil{reject();return}
 	_ = c.SetReadDeadline(time.Time{})
 	ctx,cancel:=context.WithTimeout(parent,45*time.Minute);defer cancel()
 	go func(){_,_ = reader.ReadByte();cancel()}()

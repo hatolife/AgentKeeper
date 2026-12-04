@@ -22,11 +22,15 @@ func main(){
 
 // runは役割に固定したソケットへ要求とイベントを中継する。
 func run(ctx context.Context,input io.Reader,output io.Writer)error{
+	return runAt(ctx,input,output,"/run/agentkeeper-agents")
+}
+
+func runAt(ctx context.Context,input io.Reader,output io.Writer,root string)error{
 	data,err:=io.ReadAll(io.LimitReader(input,2<<20+1));if err!=nil||len(data)>2<<20{return errors.New("invalid request size")}
 	var r struct{Role string `json:"role"`}
 	if json.Unmarshal(data,&r)!=nil||(r.Role!="worker"&&r.Role!="supervisor"){return errors.New("invalid role")}
 	var dial net.Dialer
-	c,err:=dial.DialContext(ctx,"unix","/run/agentkeeper-agents/"+r.Role+"/control.sock");if err!=nil{return err};defer c.Close()
+	c,err:=dial.DialContext(ctx,"unix",root+"/"+r.Role+"/control.sock");if err!=nil{return json.NewEncoder(output).Encode(map[string]string{"type":"not_started"})};defer c.Close()
 	_ = c.SetDeadline(time.Now().Add(46*time.Minute))
 	done:=make(chan struct{});defer close(done)
 	go func(){select{case <-ctx.Done():c.Close();case <-done:}}()

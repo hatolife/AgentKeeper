@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/hatolife/AgentKeeper/internal/agent"
+	"github.com/hatolife/AgentKeeper/internal/engine"
 )
 
 // 既存のCodexアダプター利用者との互換性を維持する。
@@ -80,7 +81,7 @@ func (c Client) Run(ctx context.Context, req Request) (Result, error) {
 	cmd.WaitDelay = 5*time.Second
 	pipe, err := cmd.StdoutPipe()
 	if err != nil { return result, err }
-	if err := cmd.Start(); err != nil { return result, err }
+	if err := cmd.Start(); err != nil { return result,fmt.Errorf("%w: %v",engine.ErrNotStarted,err) }
 	result, parseErr := readEvents(pipe, req)
 	if parseErr != nil { cancel() }
 	waitErr := cmd.Wait()
