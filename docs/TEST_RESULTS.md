@@ -139,3 +139,5 @@ main 71282ca、CI https://github.com/hatolife/AgentKeeper/actions/runs/472593370
 
 - 732a405: 明示許可の固定Git/HIL操作、構造化要求検証、拒否試験、実systemd上のfake AIによる操作要求からcommit・HIL試験・セッション再開・独立レビューまでPASS: https://github.com/hatolife/AgentKeeper/actions/runs/47276465410/job/144851303708 。一般Go/Docker CI PASS: https://github.com/hatolife/AgentKeeper/actions/runs/47276465405
 - 実Codex内部sandboxの直接操作は引き続き拒否。Workerサービスの固定機能を用いる。実モデルに固定要求を生成させる試験、実運用ホスト固有の検査、実機・長期稼働は#11に残す。
+
+- 76c9793: 専用projectのGit共通領域照合とHIL応答の機器・操作・digest一致、HIL永続記録の確認を追加。native systemd CI PASS: https://github.com/hatolife/AgentKeeper/actions/runs/47276750057/job/144852252440 。一般CI PASS: https://github.com/hatolife/AgentKeeper/actions/runs/47276750036 。実Codex互換性CIは既定Docker内native sandbox probeのみFAIL: https://github.com/hatolife/AgentKeeper/actions/runs/47276750019 。
