@@ -31,6 +31,7 @@ var ErrStaleOperation = errors.New("stale operation")
 type Task struct {
 	ID string `json:"id"`
 	Title string `json:"title"`
+	Objective string `json:"objective"`
 	Instruction string `json:"instruction"`
 	Acceptance string `json:"acceptance"`
 	Priority int `json:"priority"`
@@ -45,6 +46,8 @@ type Task struct {
 	ReviewReason string `json:"review_reason,omitempty"`
 	Failures int `json:"failures"`
 	NoProgress int `json:"no_progress"`
+	Replans int `json:"replans"`
+	ProgressFingerprint string `json:"progress_fingerprint,omitempty"`
 	RetryAt time.Time `json:"retry_at,omitempty"`
 	UpdatedAt time.Time `json:"updated_at"`
 }
@@ -85,6 +88,8 @@ func (s State) Validate() error {
 func (s *State) Add(task Task, now time.Time) error {
 	if _, exists := s.Tasks[task.ID]; exists { return fmt.Errorf("task already exists: %s", task.ID) }
 	if task.Status != "" && task.Status != Queued { return fmt.Errorf("new task must be queued") }
+	if task.Objective == "" { task.Objective = task.Instruction }
+	if task.Instruction == "" { task.Instruction = task.Objective }
 	task.Status = Queued
 	task.UpdatedAt = now
 	s.Tasks[task.ID] = task
@@ -98,7 +103,8 @@ func (s *State) Claim(now time.Time) (Task, error) {
 	ids := make([]string, 0, len(s.Tasks))
 	for id, task := range s.Tasks {
 		if task.Status == Running || task.Status == Reviewing { return Task{}, ErrNoWork }
-		if task.Status != Queued && task.Status != Review && task.Status != Retrying && task.Status != Reconcile { continue }
+		if task.Status == Blocked && task.RetryAt.IsZero() { continue }
+		if task.Status != Queued && task.Status != Review && task.Status != Retrying && task.Status != Reconcile && task.Status != Blocked { continue }
 		if task.RetryAt.After(now) { continue }
 		ready := true
 		for _, dep := range task.Dependencies {
@@ -116,7 +122,7 @@ func (s *State) Claim(now time.Time) (Task, error) {
 	var op [16]byte
 	if _, err := rand.Read(op[:]); err != nil { return Task{}, err }
 	task.OperationID = hex.EncodeToString(op[:])
-	if task.Status == Review || task.Status == Reconcile { task.Status = Reviewing } else { task.Status = Running }
+	if task.Status == Review || task.Status == Reconcile || task.Status == Blocked { task.Status = Reviewing } else { task.Status = Running }
 	task.UpdatedAt = now
 	task.RetryAt = time.Time{}
 	s.Tasks[task.ID] = task
@@ -148,4 +154,21 @@ func (s *State) Recover(now time.Time) {
 		task.UpdatedAt = now
 		s.Tasks[id] = task
 	}
+}
+
+// Requeueは保留中の作業を再評価する。結果不明の操作は照合を省略しない。
+func (s *State) Requeue(id, instruction string, human bool, now time.Time) error {
+	task, ok := s.Tasks[id]
+	if !ok { return fmt.Errorf("unknown task: %s", id) }
+	if task.Status != Blocked && task.Status != WaitHuman { return fmt.Errorf("task is not blocked: %s", id) }
+	if task.Status == WaitHuman && !human { return fmt.Errorf("human response required") }
+	if strings.TrimSpace(instruction) != "" { task.Instruction = instruction }
+	task.Status = Review
+	if task.UncertainOperation != "" { task.Status = Reconcile }
+	task.RetryAt = time.Time{}
+	task.Failures = 0
+	task.Replans = 0
+	task.UpdatedAt = now
+	s.Tasks[id] = task
+	return s.Validate()
 }

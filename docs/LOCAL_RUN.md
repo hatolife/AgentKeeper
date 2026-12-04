@@ -1,0 +1,14 @@
+# 初期CLIの試用
+
+現段階では1ワークスペース・1実行操作ずつ。GitHub連携・Discord・実機操作・コンテナ分離は後続Issue。実際にモデルを呼ぶのは明示的なrunモードだけ。
+
+~~~sh
+go build ./cmd/agentkeeper
+./agentkeeper -mode enqueue -task-file configs/task.example.json
+./agentkeeper -mode status
+./agentkeeper -mode run -workspace /path/to/trusted-repo -codex-home /private/codex-home -verify-command /trusted/bin/check-task
+~~~
+
+専用CODEX_HOMEで公式CLIのChatGPT認証を済ませる。検証コマンドは作業リポジトリの外側に配置し、AIから変更不能にする。コマンドはstdinのタスクJSONを受け、独立した合格基準に対して終了コード0のみを合格とする。検証対象のコードは隔離環境で実行すること。照合コマンド未設定の場合、中断した副作用は自動再実行せず保留する。進捗コマンドは客観的な状態に対応する短い文字列（例: 成果物・テスト証跡のハッシュ）をstdoutに出す。未設定時は一定ターンでレビューを要求する。いずれも管理者設定でありIssue本文やモデル出力で変更しない。
+
+status/pause/resume/retryは常駐プロセス停止時のみ利用可能（排他ロック）。稼働中の遠隔指示は0007で実装する。停止時に実行中だった操作は次回起動で照合待ちへ移す。状態ディレクトリや認証ディレクトリを公開しない。

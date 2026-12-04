@@ -1,6 +1,7 @@
 package config
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -27,7 +28,10 @@ func Load(path string) (Config, error) {
 	f, err := os.Open(path)
 	if err != nil { return Config{}, err }
 	defer f.Close()
-	d := json.NewDecoder(io.LimitReader(f, 1<<20))
+	data, err := io.ReadAll(io.LimitReader(f, (1<<20)+1))
+	if err != nil { return Config{}, err }
+	if len(data) > 1<<20 || bytes.Equal(bytes.TrimSpace(data), []byte("null")) { return Config{}, fmt.Errorf("invalid configuration size or object") }
+	d := json.NewDecoder(bytes.NewReader(data))
 	d.DisallowUnknownFields()
 	if err := d.Decode(&cfg); err != nil { return Config{}, err }
 	var extra any

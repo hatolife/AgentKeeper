@@ -1,0 +1,8 @@
+{
+	"id": "example-1",
+	"title": "開発タスクの例",
+	"objective": "対象リポジトリのREADMEを確認し、不足する説明を追加する。",
+	"acceptance": "管理者が設定した検証コマンドが成功すること。",
+	"priority": 10,
+	"dependencies": []
+}

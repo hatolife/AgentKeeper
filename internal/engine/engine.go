@@ -52,6 +52,9 @@ type Checks interface {
 	Reconcile(context.Context, state.Task) (bool, string, error)
 }
 
+// ProgressChecksは信頼済みの検証手段から進捗の指紋を取得する。
+type ProgressChecks interface { Progress(context.Context, state.Task) (string, error) }
+
 type Engine struct {
 	Store *state.Store
 	Worker Worker
@@ -95,12 +98,18 @@ func (e *Engine) resolve(task state.Task, apply func(*state.Task) error) error {
 func (e *Engine) run(ctx context.Context, task state.Task) error {
 	r, err := e.Worker.Run(ctx, task)
 	if err != nil { return e.failed(task, err, true) }
+	fingerprint := ""
+	if checks, ok := e.Checks.(ProgressChecks); ok { fingerprint, _ = checks.Progress(ctx, task) }
 	return e.resolve(task, func(t *state.Task) error {
 		if r.SessionID != "" { t.WorkerSession = r.SessionID }
 		t.LastReport = r.Report
 		t.LastError = ""
 		t.Failures = 0
-		if r.Progress { t.NoProgress = 0 } else { t.NoProgress++ }
+		if fingerprint != "" && fingerprint != t.ProgressFingerprint {
+			t.ProgressFingerprint = fingerprint
+			t.NoProgress = 0
+			t.Replans = 0
+		}else{ t.NoProgress++ }
 		switch r.Outcome {
 		case Continue:
 			t.Status = state.Queued
@@ -150,14 +159,19 @@ func (e *Engine) review(ctx context.Context, task state.Task) error {
 		case Proceed:
 			t.Status = state.Queued
 			t.Instruction = d.Instruction
+			if t.NoProgress >= e.attempts() {
+				t.Replans++
+				if t.Replans >= e.attempts() { t.Status = state.Blocked; t.RetryAt = e.now().Add(10*time.Minute); t.Replans = 0; t.SupervisorSession = "" }
+			}
 		case Accept:
 			if verified { t.Status = state.Completed; t.NoProgress = 0; return nil }
 			t.NoProgress++
 			t.Status = state.Queued
 			t.Instruction = "完了条件の検証に失敗しました。原因を調査してください: " + checkDetail
-			if t.NoProgress >= e.attempts() { t.Status = state.Blocked; t.ReviewReason = "verification repeatedly failed: " + checkDetail }
+			if t.NoProgress >= e.attempts() { t.Status = state.Blocked; t.ReviewReason = "verification repeatedly failed: " + checkDetail; t.RetryAt = e.now().Add(10*time.Minute); t.SupervisorSession = "" }
 		case Defer:
 			t.Status = state.Blocked
+			t.RetryAt = e.now().Add(10*time.Minute)
 		case AskHuman:
 			t.Status = state.WaitHuman
 		}
@@ -175,7 +189,7 @@ func (e *Engine) failed(task state.Task, cause error, worker bool) error {
 		if t.UncertainOperation != "" { t.Status = state.Reconcile }
 		t.ReviewReason = "execution failure; inspect and replan"
 		t.RetryAt = e.now().Add(backoff(t.Failures))
-		if t.Failures >= e.attempts() { t.Status = state.Blocked; t.ReviewReason = "repeated failures; resume after recovery or independent investigation" }
+		if t.Failures >= e.attempts() { t.Status = state.Blocked; t.ReviewReason = "repeated failures; resume after recovery or independent investigation"; t.RetryAt = e.now().Add(10*time.Minute); t.SupervisorSession = "" }
 		return nil
 	})
 }
