@@ -83,3 +83,26 @@ printf '%s\n' '{"type":"session","session_id":"ses_external"}' '{"type":"activit
 		if _,err := readCommandEvents(strings.NewReader(bad),Request{SessionID:"ses_external"});err==nil{t.Fatalf("accepted %s",bad)}
 	}
 }
+
+func TestSupervisorDelegationPrompt(t *testing.T){
+	store,err:=state.Open(t.TempDir())
+	if err!=nil{t.Fatal(err)}
+	defer store.Close()
+	now:=time.Now()
+	var task state.Task
+	if err:=store.Update(func(st *state.State)error{
+		if err:=st.Add(state.Task{ID:"delegate",Title:"test",Acceptance:"test"},now);err!=nil{return err}
+		v:=st.Tasks["delegate"]
+		v.Status=state.Review
+		st.Tasks[v.ID]=v
+		task,err=st.Claim(now)
+		return err
+	});err!=nil{t.Fatal(err)}
+	a:=Adapter{Store:store,Workspace:func(state.Task)(string,error){return "/tmp",nil},Transport:transportFunc(func(_ context.Context,r Request)(Result,error){
+		if r.Role!=Supervisor{t.Fatal("wrong role")}
+		for _,v:=range []string{"読み取り専用","実装・ファイル変更はWorkerの担当","proceedと具体的なWorker向けinstruction","必要な再試験はWorkerに委任"}{if !strings.Contains(r.Prompt,v){t.Fatalf("missing delegation rule: %s",v)}}
+		if err:=r.OnSession("review-session");err!=nil{return Result{},err}
+		return Result{SessionID:"review-session",Message:`{"action":"proceed","instruction":"delegate","reason":"worker can proceed"}`},nil
+	})}
+	if d,err:=a.Review(context.Background(),task);err!=nil || d.Action!=engine.Proceed{t.Fatalf("review: %+v %v",d,err)}
+}

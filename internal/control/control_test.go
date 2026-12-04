@@ -2,6 +2,7 @@ package control
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -47,4 +48,16 @@ func TestWatch(t *testing.T){
 	if n:=w.Tick(now.Add(65*time.Minute),5*time.Minute);len(n)!=1 || n[0].Kind!="controller_no_activity"{t.Fatalf("controller stall: %+v",n)}
 	w.Pulse(now.Add(66*time.Minute))
 	if n:=w.Tick(now.Add(66*time.Minute),5*time.Minute);len(n)!=1 || n[0].Kind!="controller_resumed"{t.Fatalf("controller recovery: %+v",n)}
+}
+
+func TestTaskDetailDoesNotExposeReports(t *testing.T){
+	st:=state.New()
+	now:=time.Now()
+	st.Paused=true
+	st.Tasks["one"]=state.Task{ID:"one",Title:"secret-title",Status:state.WaitHuman,LastError:"secret-error",ReviewReason:"secret-reason",LastReport:"secret-report",Workspace:"secret-path",WorkerSession:"secret-session",UncertainOperation:"secret-operation",Failures:2}
+	reply,interrupt,err:=ApplyState(&st,"detail one",now)
+	if err!=nil || interrupt || !st.Paused || st.Tasks["one"].Status!=state.WaitHuman{t.Fatalf("detail changed state: %v",err)}
+	for _,value:=range []string{"wait_human","paused=true","failures=2","uncertain_operation=true","retry ID"}{if !strings.Contains(reply,value){t.Fatalf("missing %s: %s",value,reply)}}
+	if strings.Contains(reply,"secret-"){t.Fatal("private data leaked")}
+	for _,command:=range []string{"detail","detail missing","detail one extra"}{if _,_,err:=ApplyState(&st,command,now);err==nil{t.Fatalf("accepted %s",command)}}
 }

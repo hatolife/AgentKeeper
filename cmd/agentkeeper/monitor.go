@@ -83,6 +83,7 @@ func discordLoop(ctx context.Context,s discord.Settings,c *control.Controller,ro
 					key:=id+":"+string(t.Status)
 					if now.Sub(recent[key])>=30*time.Minute{
 						message:=fmt.Sprintf("Task %s: %s",id,t.Status)
+						if t.Status==state.WaitHuman || t.Status==state.Blocked{message+="\n"+control.TaskDetail(t,st.Paused,"")}
 						if s.IncludeReasons && t.Status==state.WaitHuman{message+="\n"+t.ReviewReason+"\n"+t.LastReport}
 						enqueue(notification{text:message,alert:t.Status==state.WaitHuman})
 						recent[key]=now

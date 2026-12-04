@@ -8,6 +8,7 @@
 ## 指示
 Botにメンションしてから次の文字列を送る。例: @AgentKeeper status
 - status / tasks / blocked: 状態概要
+- detail ID: 指定タスクの状態、失敗回数、再評価予定、照合待ちの有無を表示。生の報告・エラー・パス・セッションは含めない。
 - pause: 現在の操作の完了後、新規操作を停止
 - stop: 停止状態を永続化して実行中の操作をキャンセル。副作用不明の場合は次回照合
 - resume: 明示的に停止解除
@@ -99,3 +100,5 @@ sudo install -o ak-native-controller -g ak-native-controller -m 0600 /dev/null /
 障害時はComposeの `docker compose logs controller` またはnativeの `sudo journalctl -u agentkeeper-native-controller` で確認する。identity/scope mismatchはID、HTTP 401はトークン、403はBot権限、429はバックオフを確認する。秘密そのものをログやIssueに貼らない。コマンドが通らなくても認可を緩めず、管理者によるローカル停止経路を確保する。
 
 結果を #11 のC05と #12 のB04へ記録する。実Discordの認証・通知・操作試験が済むまで実環境受入は未完了。
+
+保留・人間待ち通知には固定の状態情報と対応案を追加する。詳細なモデル報告は管理者がローカルで確認する。`detail ID` も既存のユーザー認可を経由し、状態を変更しない。`include_reasons=true` は従来どおり明示的な情報送信許可であり、既定はfalse。

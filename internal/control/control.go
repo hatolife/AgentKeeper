@@ -63,6 +63,11 @@ func ApplyState(st *state.State,command string,now time.Time)(string,bool,error)
 	case "status","tasks","blocked":
 		if len(fields)!=1{return "",false,fmt.Errorf("unexpected argument")}
 		return Summary(*st,fields[0]),false,nil
+	case "detail":
+		if len(fields)!=2{return "",false,fmt.Errorf("task ID required")}
+		t,ok:=st.Tasks[fields[1]]
+		if !ok{return "",false,fmt.Errorf("unknown task")}
+		return TaskDetail(t,st.Paused,dependencyProblems(*st)[t.ID]),false,nil
 	case "pause","stop","resume":
 		if len(fields)!=1{return "",false,fmt.Errorf("unexpected argument")}
 		st.Paused=fields[0]!="resume"
@@ -88,6 +93,23 @@ func ApplyState(st *state.State,command string,now time.Time)(string,bool,error)
 		return "Instruction recorded.",false,nil
 	default:return "",false,fmt.Errorf("unknown command")
 	}
+}
+
+// TaskDetailはモデルの生出力や秘密を含めず、状態と次の操作候補を返す。
+func TaskDetail(t state.Task,paused bool,dependency string)string{
+	text:=fmt.Sprintf("Task status: %s, paused=%t, failures=%d, no_progress=%d, replans=%d, uncertain_operation=%t",t.Status,paused,t.Failures,t.NoProgress,t.Replans,t.UncertainOperation!="")
+	if !t.RetryAt.IsZero(){text+="\nRetry not before: "+t.RetryAt.Format(time.RFC3339)}
+	if dependency!=""{text+="\nDependency: "+dependency}
+	switch t.Status{
+	case state.WaitHuman:
+		text+="\nHuman input required. Inspect the local task report; after resolving the issue use retry ID [instruction]."
+	case state.Blocked:
+		text+="\nTask blocked. Inspect the local task report before retrying."
+	case state.Reconcile:
+		text+="\nReconcile side effects before retrying."
+	}
+	if paused{text+="\nExplicit resume required to execute work."}
+	return text
 }
 
 // Summaryは秘密・モデルの生出力を含まない状態概要を生成する。
