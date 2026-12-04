@@ -7,7 +7,7 @@ repo=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 bins=$1
 realcodex=$2
 root=/var/lib/agentkeeper-native
-opt=/opt/agentkeeper-native
+opt=/var/lib/agentkeeper-native/install
 etc=/etc/agentkeeper-native
 tmp=$(mktemp -d)
 # 既存のシステムには試験を適用しない。
@@ -123,7 +123,7 @@ JSON
 chown root:ak-native-controller "$etc/task.json"
 chmod 0640 "$etc/task.json"
 # systemdそのものとインストールされたunitを検証する。
-stat -c "%a %U:%G %n" / /opt "$opt" "$opt/tools" "$opt/tools/codex"
+stat -c "%a %U:%G %n" / /var /var/lib "$root" "$opt" "$opt/tools" "$opt/tools/codex"
 sh "$repo/deploy/preflight-native.sh"
 mkdir /etc/systemd/system/agentkeeper-native-controller.service.d
 cat >/etc/systemd/system/agentkeeper-native-controller.service.d/fixture.conf <<EOF

@@ -6,7 +6,7 @@
 	"max_attempts": 3,
 	"worker_agent": {
 		"driver": "command",
-		"command": "/opt/agentkeeper-native/bin/agent-proxy",
+		"command": "/var/lib/agentkeeper-native/install/bin/agent-proxy",
 		"home": "/var/lib/agentkeeper-native/controller/profiles/worker",
 		"provider": "openai",
 		"model": "REPLACE_WITH_APPROVED_MODEL",
@@ -14,7 +14,7 @@
 	},
 	"supervisor_agent": {
 		"driver": "command",
-		"command": "/opt/agentkeeper-native/bin/agent-proxy",
+		"command": "/var/lib/agentkeeper-native/install/bin/agent-proxy",
 		"home": "/var/lib/agentkeeper-native/controller/profiles/supervisor",
 		"provider": "openai",
 		"model": "REPLACE_WITH_APPROVED_MODEL",

@@ -24,7 +24,7 @@ done
 sudo sh deploy/prepare-native.sh "$(pwd)/bin" /absolute/path/to/approved/codex
 ~~~
 
-固定の新規パスは /var/lib/agentkeeper-native、/opt/agentkeeper-native、/etc/agentkeeper-native。既存パス・既存UID名・既存unitを拒否し、自動削除や既存プロジェクトのchownを行わない。サービスはまだ起動・enableしない。途中失敗時は作成済み項目を管理者が確認する。再実行で上書きしない。
+固定の新規パスは /var/lib/agentkeeper-native（実行ファイルは install/ 以下のroot管理領域）、/etc/agentkeeper-native。既存パス・既存UID名・既存unitを拒否し、自動削除や既存プロジェクトのchownを行わない。サービスはまだ起動・enableしない。途中失敗時は作成済み項目を管理者が確認する。再実行で上書きしない。
 
 専用project/repoに対象Gitを用意する。Controller専用UIDでclone/initし、core.sharedRepository=groupを設定する。project/treesは新規空ディレクトリ。Gitの共有グループとデフォルトACLを保持する。Workerが作成したファイルの権限がControllerの検証を妨げる場合は完了扱いせず調査する。
 
@@ -32,7 +32,7 @@ sudo sh deploy/prepare-native.sh "$(pwd)/bin" /absolute/path/to/approved/codex
 sudo -u ak-native-controller -H git -C /var/lib/agentkeeper-native/project/repo config core.sharedRepository group
 ~~~
 
-/etc/agentkeeper-native/controller.jsonの両roleのprovider/modelと、agents.envの対応値を一致させる。agents.envは単純なKEY=VALUE形式、モデルは空のままでは起動不可。Codexは専用HOMEをCODEX_HOMEにして公式のChatGPTログインを各roleで行う。OpenCode等を使用する場合も管理者がroot所有のCLIと役割別設定を用意する。Controllerの独立検証はroot管理の /opt/agentkeeper-native/trusted/verify を作成する。検証コマンドで不信なリポジトリのコードをController権限で実行しない。
+/etc/agentkeeper-native/controller.jsonの両roleのprovider/modelと、agents.envの対応値を一致させる。agents.envは単純なKEY=VALUE形式、モデルは空のままでは起動不可。Codexは専用HOMEをCODEX_HOMEにして公式のChatGPTログインを各roleで行う。OpenCode等を使用する場合も管理者がroot所有のCLIと役割別設定を用意する。Controllerの独立検証はroot管理の /var/lib/agentkeeper-native/install/trusted/verify を作成する。検証コマンドで不信なリポジトリのコードをController権限で実行しない。
 
 ~~~sh
 sudo sh deploy/preflight-native.sh
@@ -53,7 +53,7 @@ sudo journalctl -u agentkeeper-native-controller -f
 
 ~~~sh
 sudo systemctl stop agentkeeper-native-controller
-sudo -u ak-native-controller -H /opt/agentkeeper-native/bin/agentkeeper -config /etc/agentkeeper-native/controller.json -mode status
+sudo -u ak-native-controller -H /var/lib/agentkeeper-native/install/bin/agentkeeper -config /etc/agentkeeper-native/controller.json -mode status
 sudo systemctl stop agentkeeper-native-worker agentkeeper-native-supervisor
 ~~~
 

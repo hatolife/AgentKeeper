@@ -34,7 +34,7 @@ RuntimeDirectoryMode=0750
 ReadWritePaths=/var/lib/agentkeeper-native/supervisor/home
 ReadOnlyPaths=/var/lib/agentkeeper-native/project
 InaccessiblePaths=/var/lib/agentkeeper-native/controller /var/lib/agentkeeper-native/worker /etc/agentkeeper-native -/run/agentkeeper-agents/worker
-ExecStart=/opt/agentkeeper-native/bin/agent-endpoint -role supervisor -driver ${AK_SUPERVISOR_DRIVER} -provider ${AK_SUPERVISOR_PROVIDER} -model ${AK_SUPERVISOR_MODEL} -command ${AK_SUPERVISOR_COMMAND} -home /var/lib/agentkeeper-native/supervisor/home -workspace-root /var/lib/agentkeeper-native/project/trees -socket /run/agentkeeper-agents/supervisor/control.sock
+ExecStart=/var/lib/agentkeeper-native/install/bin/agent-endpoint -role supervisor -driver ${AK_SUPERVISOR_DRIVER} -provider ${AK_SUPERVISOR_PROVIDER} -model ${AK_SUPERVISOR_MODEL} -command ${AK_SUPERVISOR_COMMAND} -home /var/lib/agentkeeper-native/supervisor/home -workspace-root /var/lib/agentkeeper-native/project/trees -socket /run/agentkeeper-agents/supervisor/control.sock
 
 [Install]
 WantedBy=multi-user.target

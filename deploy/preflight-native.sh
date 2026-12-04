@@ -4,7 +4,7 @@ set -eu
 # 読取り専用の事前検査。認証、推論、設定変更、機器操作を行わない。
 [ "$(id -u)" = 0 ] || { echo 'Administrator required for permission checks.' >&2; exit 1; }
 root=/var/lib/agentkeeper-native
-opt=/opt/agentkeeper-native
+opt=/var/lib/agentkeeper-native/install
 etc=/etc/agentkeeper-native
 fail(){ printf 'FAIL: %s\n' "$1" >&2; exit 1; }
 for cmd in systemctl systemd-analyze git python3 getfacl runuser; do command -v "$cmd" >/dev/null || fail "missing $cmd"; done

@@ -30,7 +30,7 @@ Environment=HOME=/var/lib/agentkeeper-native/controller/home
 WorkingDirectory=/var/lib/agentkeeper-native/controller
 ReadWritePaths=/var/lib/agentkeeper-native/controller/state /var/lib/agentkeeper-native/controller/home /var/lib/agentkeeper-native/project
 InaccessiblePaths=/var/lib/agentkeeper-native/worker /var/lib/agentkeeper-native/supervisor
-ExecStart=/opt/agentkeeper-native/bin/agentkeeper -mode run -config /etc/agentkeeper-native/controller.json -workspace /var/lib/agentkeeper-native/project/repo -verify-command /opt/agentkeeper-native/trusted/verify
+ExecStart=/var/lib/agentkeeper-native/install/bin/agentkeeper -mode run -config /etc/agentkeeper-native/controller.json -workspace /var/lib/agentkeeper-native/project/repo -verify-command /var/lib/agentkeeper-native/install/trusted/verify
 
 [Install]
 WantedBy=multi-user.target

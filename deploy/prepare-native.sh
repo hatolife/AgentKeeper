@@ -7,14 +7,14 @@ set -eu
 bins=$1
 codex=$2
 case "$bins:$codex" in /*:/*) ;; *) exit 1;; esac
-for tool in install getent groupadd useradd usermod setfacl git systemctl; do command -v "$tool" >/dev/null; done
+for tool in install getent groupadd useradd usermod setfacl git systemctl python3; do command -v "$tool" >/dev/null; done
 for name in agentkeeper agent-proxy agent-endpoint hardware-agent opencode-bridge; do
 	[ -f "$bins/$name" ] && [ -x "$bins/$name" ] || { echo "Missing binary: $name" >&2; exit 1; }
 done
 [ -f "$codex" ] && [ -x "$codex" ] || { echo 'Missing approved Codex executable.' >&2; exit 1; }
 repo=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 root=/var/lib/agentkeeper-native
-opt=/opt/agentkeeper-native
+opt=/var/lib/agentkeeper-native/install
 etc=/etc/agentkeeper-native
 for path in "$root" "$opt" "$etc" /run/agentkeeper-agents; do
 	[ ! -e "$path" ] && [ ! -L "$path" ] || { echo "Refusing existing path: $path" >&2; exit 1; }
@@ -26,6 +26,18 @@ for role in controller worker supervisor; do
 	done
 done
 if getent group ak-native-project >/dev/null; then echo 'Existing project group.' >&2; exit 1; fi
+# 実行ファイルを置く親ディレクトリの管理権限を作成前に検査する。
+python3 - <<'PY'
+import pathlib, sys
+for raw in ("/var/lib", "/etc", "/etc/systemd/system"):
+    p = pathlib.Path(raw)
+    if p.resolve() != p:
+        sys.exit("Refusing symlinked installation parent: " + raw)
+    for parent in (p, *p.parents):
+        st = parent.stat()
+        if st.st_uid != 0 or st.st_mode & 0o022:
+            sys.exit("Refusing writable installation parent: " + str(parent))
+PY
 umask 077
 groupadd --system ak-native-project
 for role in controller worker supervisor; do
