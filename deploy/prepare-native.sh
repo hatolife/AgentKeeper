@@ -12,6 +12,27 @@ for name in agentkeeper agent-proxy agent-endpoint hardware-agent opencode-bridg
 	[ -f "$bins/$name" ] && [ -x "$bins/$name" ] || { echo "Missing binary: $name" >&2; exit 1; }
 done
 [ -f "$codex" ] && [ -x "$codex" ] || { echo 'Missing approved Codex executable.' >&2; exit 1; }
+# 公式standaloneの付属実行ファイルとリソースの相対配置を維持する。
+codex=$(readlink -f -- "$codex")
+package=
+candidate=$(dirname -- "$(dirname -- "$codex")")
+if [ "$codex" = "$candidate/bin/codex" ] && [ -f "$candidate/codex-package.json" ]; then
+	package=$candidate
+	python3 - "$package" <<'PY'
+import os, pathlib, stat, sys
+root = pathlib.Path(sys.argv[1])
+for directory, dirs, files in os.walk(root, followlinks=False):
+    for name in dirs + files:
+        path = pathlib.Path(directory) / name
+        mode = path.lstat().st_mode
+        if stat.S_ISLNK(mode):
+            target = pathlib.Path(os.readlink(path))
+            if target.is_absolute() or not (path.parent / target).resolve(strict=True).is_relative_to(root):
+                sys.exit("Refusing external Codex package link: " + str(path))
+        elif not (stat.S_ISREG(mode) or stat.S_ISDIR(mode)):
+            sys.exit("Refusing special Codex package file: " + str(path))
+PY
+fi
 repo=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 root=/var/lib/agentkeeper-native
 opt=/var/lib/agentkeeper-native/install
@@ -69,7 +90,14 @@ done
 for name in agentkeeper agent-proxy agent-endpoint hardware-agent opencode-bridge; do
 	install -o root -g root -m 0755 "$bins/$name" "$opt/bin/$name"
 done
-install -o root -g root -m 0755 "$codex" "$opt/tools/codex"
+if [ -n "$package" ]; then
+	cp -a --no-preserve=ownership,xattr "$package" "$opt/tools/codex-package"
+	chown -hR root:root "$opt/tools/codex-package"
+	chmod -R a+rX,go-w,u-s,g-s "$opt/tools/codex-package"
+	ln -s codex-package/bin/codex "$opt/tools/codex"
+else
+	install -o root -g root -m 0755 "$codex" "$opt/tools/codex"
+fi
 install -o root -g ak-native-controller -m 0640 "$repo/configs/native.example.json" "$etc/controller.json"
 install -o root -g root -m 0600 "$repo/deploy/native/agents.env.example" "$etc/agents.env"
 for role in controller worker supervisor; do
