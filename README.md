@@ -44,11 +44,14 @@ Keep agents working.
 | [実Codex互換性](https://github.com/hatolife/AgentKeeper/issues/17) | M4 | Linuxサンドボックス互換性・native代替 | 0004, 0009 |
 | [固定操作](https://github.com/hatolife/AgentKeeper/issues/18) | M4 | Worker限定Git/HIL操作 | 0008, 0015, 0017 |
 
+| [Codexパッケージ配置](https://github.com/hatolife/AgentKeeper/issues/20) | M5 | 同梱ランタイムを保持するnative導入・回帰 | 0017, 0011 |
+| [委任・Discord診断](https://github.com/hatolife/AgentKeeper/issues/21) | M5 | Supervisorの委任と安全な詳細通知 | 0005, 0007, 0011 |
+
 進捗・再開位置の原本は各Issueとそのコメント。実装チケットは0012を待たず進める。
 
 ## 開発
 
-Go 1.23以上。CLIのタスク登録、状態永続化、自動継続、Codex Worker/Supervisor実行、独立検証、停止・再開を実装済み。実行方法は [LOCAL_RUN.md](docs/LOCAL_RUN.md)、検証結果は [TEST_RESULTS.md](docs/TEST_RESULTS.md) を参照。Dockerのfake実コンテナ回帰試験、OpenCode実CLIの固定応答API試験、native systemd統合と実Codex起動試験は成功。既定Docker内での実Codex sandbox起動は名前空間制約により失敗するため、native代替を用意した。実クラウド認証、GitHub/Discord実接続、対象ホストと実機の受入は未完了。
+Go 1.23以上。CLIのタスク登録、状態永続化、自動継続、Codex Worker/Supervisor実行、独立検証、停止・再開を実装済み。実行方法は [LOCAL_RUN.md](docs/LOCAL_RUN.md)、検証結果は [TEST_RESULTS.md](docs/TEST_RESULTS.md) を参照。Dockerのfake実コンテナ回帰試験、OpenCode実CLIの固定応答API試験、native systemd統合と実Codex起動試験は成功。既定Docker内での実Codex sandbox起動は名前空間制約により失敗するため、native代替を用意した。Debian 13.8実ホストでCodex 0.174.0のChatGPT認証・Discord双方向操作・実AIによるファイル生成と独立検証・完了通知のスモーク試験に成功（#11）。実GitHub連携・実行中の遠隔停止・未認可拒否・実機と長期運用の受入は未完了。
 
 ~~~sh
 go test ./...
