@@ -1,0 +1,7 @@
+{
+	"state_dir": "state",
+	"poll_seconds": 10,
+	"stall_seconds": 300,
+	"max_attempts": 3,
+	"codex_command": "codex"
+}

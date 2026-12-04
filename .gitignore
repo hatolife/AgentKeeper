@@ -1,0 +1,7 @@
+/agentkeeper
+/agentkeeper.exe
+/bin/
+/state/
+/config.local.json
+.env
+*.sqlite*
