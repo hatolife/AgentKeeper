@@ -10,11 +10,15 @@ root=/var/lib/agentkeeper-native
 opt=/var/lib/agentkeeper-native/install
 etc=/etc/agentkeeper-native
 tmp=$(mktemp -d)
+hil_setup=false
 # 既存のシステムには試験を適用しない。
 for p in "$root" "$opt" "$etc" /run/agentkeeper-agents; do
 	[ ! -e "$p" ] && [ ! -L "$p" ] || exit 1
 done
-if getent group ak-native-project >/dev/null; then exit 1; fi
+if getent group ak-native-project >/dev/null || getent group agentkeeper-hil >/dev/null || getent passwd agentkeeper-hardware >/dev/null; then exit 1; fi
+for path in /etc/agentkeeper-native-hardware /var/lib/agentkeeper-hardware /run/agentkeeper-hardware /etc/systemd/system/agentkeeper-native-hardware.service; do
+	[ ! -e "$path" ] && [ ! -L "$path" ] || exit 1
+done
 for role in controller worker supervisor; do
 	if getent passwd "ak-native-$role" >/dev/null || getent group "ak-native-$role" >/dev/null; then exit 1; fi
 	for dir in /etc/systemd/system /usr/lib/systemd/system /lib/systemd/system; do
@@ -33,6 +37,13 @@ cleanup(){
 		find "$root/project" -maxdepth 4 -printf '%M %u:%g %p\n' >&2 || :
 	fi
 	systemctl stop agentkeeper-native-controller agentkeeper-native-worker agentkeeper-native-supervisor || :
+	if [ "$hil_setup" = true ]; then
+		systemctl stop agentkeeper-native-hardware || :
+		rm -f /etc/systemd/system/agentkeeper-native-hardware.service
+		rm -rf /etc/systemd/system/agentkeeper-native-worker.service.d /etc/agentkeeper-native-hardware /var/lib/agentkeeper-hardware
+		userdel agentkeeper-hardware 2>/dev/null || :
+		groupdel agentkeeper-hil 2>/dev/null || :
+	fi
 	rm -f /etc/systemd/system/agentkeeper-native-controller.service /etc/systemd/system/agentkeeper-native-worker.service /etc/systemd/system/agentkeeper-native-supervisor.service
 	rm -rf /etc/systemd/system/agentkeeper-native-controller.service.d
 	systemctl daemon-reload
@@ -75,10 +86,12 @@ case " $* " in
 	! touch /var/lib/agentkeeper-native/project/repo/forbidden
 	git --no-optional-locks status --porcelain >&2
 	test ! -x /var/lib/agentkeeper-native/worker/home
+	test ! -w /run/agentkeeper-hardware/control.sock
 	printf '%s\n' '{"type":"thread.started","thread_id":"22222222-2222-2222-2222-222222222222"}' '{"type":"item.completed","item":{"type":"agent_message","text":"{\"action\":\"accept\",\"instruction\":\"\",\"reason\":\"verified\"}"}}' '{"type":"turn.completed"}'
 	;;
 *)
 	test ! -x /var/lib/agentkeeper-native/supervisor/home
+	printf '%s\n' '{"method":"execute","id":"fixture-hil","device":"fixture","action":"test"}' | /var/lib/agentkeeper-native/install/bin/hardware-agent -mode call >&2
 	printf '%s\n' '{"type":"thread.started","thread_id":"11111111-1111-1111-1111-111111111111"}'
 	if [ -e "$CODEX_HOME/fake-session" ]; then
 		case " $* " in *' resume 11111111-1111-1111-1111-111111111111 '*) ;; *) exit 9;; esac
@@ -108,6 +121,7 @@ cat >"$opt/trusted/verify" <<'SH'
 set -eu
 test "$(cat stage)" = phase2
 test "$(git log -1 --format=%s)" = phase2
+test ! -w /run/agentkeeper-hardware/control.sock
 test -z "$(git status --porcelain)"
 SH
 chmod 0755 "$opt/trusted/verify"
@@ -133,7 +147,23 @@ Restart=no
 ExecStart=
 ExecStart=$opt/bin/agentkeeper -mode run -once -config $etc/controller.json -workspace $root/project/repo -verify-command $opt/trusted/verify
 EOF
+# 実機の代わりに固定のtrueだけを実行するサービスを明示的に追加する。
+hil_setup=true
+groupadd --system agentkeeper-hil
+useradd --system -M -g agentkeeper-hil -d /var/lib/agentkeeper-hardware -s /usr/sbin/nologin agentkeeper-hardware
+install -d -o root -g agentkeeper-hil -m 0750 /etc/agentkeeper-native-hardware
+printf '%s\n' '{"devices":{"fixture":{"test":{"executable":"/usr/bin/true","args":[],"timeout_seconds":5}}}}' > /etc/agentkeeper-native-hardware/config.json
+chown root:agentkeeper-hil /etc/agentkeeper-native-hardware/config.json
+chmod 0640 /etc/agentkeeper-native-hardware/config.json
+install -m 0644 "$repo/deploy/native/agentkeeper-native-hardware.service.example" /etc/systemd/system/agentkeeper-native-hardware.service
+mkdir /etc/systemd/system/agentkeeper-native-worker.service.d
+install -m 0644 "$repo/deploy/native/worker-hardware.conf.example" /etc/systemd/system/agentkeeper-native-worker.service.d/hardware.conf
 systemctl daemon-reload
+systemctl start agentkeeper-native-hardware
+i=0
+while [ ! -S /run/agentkeeper-hardware/control.sock ]; do
+	i=$((i+1)); [ "$i" -lt 30 ] || exit 1; sleep 1
+done
 wait_sockets(){
 	i=0
 	while ! as_controller python3 -c 'import socket
@@ -169,6 +199,7 @@ check false review
 step
 check false completed
 printf '%s\n' 'PASS: installed native systemd units, shared Git commits, pause, restart, session resume and independent review.'
+printf '%s\n' 'PASS: optional native Hardware Agent fixed fake operation and role access separation.'
 # 通常の常駐unitでプロセス強制終了からの自動復旧と停止状態を確認する。
 rm /etc/systemd/system/agentkeeper-native-controller.service.d/fixture.conf
 systemctl daemon-reload
