@@ -1,5 +1,5 @@
 #!/bin/sh
-set -eu
+set -eux
 
 # CIの使い捨てLinuxランナー専用。実認証・推論・既存プロジェクトを利用しない。
 [ "${GITHUB_ACTIONS:-}" = true ] || { echo 'Disposable GitHub Actions runner required.' >&2; exit 1; }
@@ -42,8 +42,10 @@ for u in "$worker" "$supervisor"; do
 	runuser -u "$u" -- test ! -x "$root/$other"
 done
 # 作業ファイルは共有グループで読めるが、Supervisorには書込み権限を与えない。
-install -d -o "$worker" -g "$group" -m 2750 "$root/work"
-runuser -u "$worker" -- sh -c 'umask 027; printf fixture > "$1/marker"' sh "$root/work"
+install -d -o "$worker" -g "$group" -m 0750 "$root/work"
+chmod 2750 "$root/work"
+runuser -u "$worker" -- sh -c 'umask 027; printf fixture > "$1/marker"; chgrp "$2" "$1/marker"; chmod 0640 "$1/marker"' sh "$root/work" "$group"
+stat -c "%A %U:%G %n" "$root/work" "$root/work/marker"
 runuser -u "$supervisor" -- test -r "$root/work/marker"
 runuser -u "$supervisor" -- test ! -w "$root/work/marker"
 runuser -u "$supervisor" -- test ! -w "$root/work"
@@ -51,6 +53,6 @@ runuser -u "$supervisor" -- test ! -w "$root/work"
 cp "$(dirname "$0")/check-codex-endpoint.sh" "$root/check.sh"
 chmod 0755 "$root/check.sh"
 for u in "$worker" "$supervisor"; do
-	runuser -u "$u" -- env HOME="$root/$u" AK_CODEX_TEST_ROOT="$root/$u" sh "$root/check.sh" "$root/endpoint" "$root/codex"
+	runuser -u "$u" -- env -i PATH=/usr/bin:/bin HOME="$root/$u" AK_CODEX_TEST_ROOT="$root/$u" LANG=C.UTF-8 sh "$root/check.sh" "$root/endpoint" "$root/codex"
 done
 printf '%s\n' 'PASS: native fixture separate UIDs, private homes, controller secret, read-only shared workspace and real Codex startup.'
