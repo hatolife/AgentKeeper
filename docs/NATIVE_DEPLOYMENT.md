@@ -24,6 +24,8 @@ done
 sudo sh deploy/prepare-native.sh "$(pwd)/bin" /absolute/path/to/approved/codex
 ~~~
 
+公式standalone版は `bin/codex` の実体を指定する。`codex-package.json` を持つ同梱パッケージは相対配置ごとroot管理領域へコピーする（#20）。単独バイナリも互換用に受け付けるが、付属ランタイムが必要なCLIを単体で持ち出さない。
+
 固定の新規パスは /var/lib/agentkeeper-native（実行ファイルは install/ 以下のroot管理領域）、/etc/agentkeeper-native。既存パス・既存UID名・既存unitを拒否し、自動削除や既存プロジェクトのchownを行わない。サービスはまだ起動・enableしない。途中失敗時は作成済み項目を管理者が確認する。再実行で上書きしない。
 
 専用project/repoに対象Gitを用意する。Controller専用UIDでclone/initし、core.sharedRepository=groupを設定する。project/treesは新規空ディレクトリ。Gitの共有グループとデフォルトACLを保持する。Workerが作成したファイルの権限がControllerの検証を妨げる場合は完了扱いせず調査する。
@@ -82,3 +84,7 @@ native用の `deploy/native/agentkeeper-native-hardware.service.example` と `de
 ## 固定操作の利用
 
 CIでは実Codexの内部sandboxから直接のGit commit・HIL socket接続が拒否された。これらの制限を解除するのではなく、Worker endpointの限定機能としてGit commit（標準unitの明示フラグ）と任意HIL（管理者がdrop-inを選択した場合のみ）を提供する。詳細は [AGENT_BACKENDS.md](AGENT_BACKENDS.md) のWorker固定操作。独立検証・実機側許可は維持し、実AIへの接続時に同じ構造化要求と次ターンへの結果引継ぎを確認する。
+
+## 既存native導入のAgentKeeperバイナリ更新
+
+管理者が対象コミットのCI結果を確認してから、管理者自身が信頼するAgentKeeperの作業コピーでビルドする。既存のprepare-native.shは再実行しない。今回の変更に設定形式の移行はない。Discordでpauseし、実行中・レビュー中の操作がなくなったことを確認する。Controllerを停止し、状態と設定をバックアップしてからendpointを停止する。新しいバイナリをroot所有0755で配置し、preflightを通して両endpoint、Controllerの順で起動する。認証HOME・Codexパッケージ・state・worktreeは保持する。失敗した場合は全サービス停止中に旧バイナリを復元する。操作結果の照合や明示的なresumeを省略しない。
