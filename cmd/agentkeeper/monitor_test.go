@@ -27,3 +27,20 @@ func TestHeartbeatAndSecret(t *testing.T){
 	if err:=os.Chmod(path,0644);err!=nil{t.Fatal(err)}
 	if _,err:=privateSecret(path,nil);err==nil{t.Fatal("public secret accepted")}
 }
+
+
+func TestSecretRejectsWorkspaceAliases(t *testing.T){
+	root:=t.TempDir()
+	work:=filepath.Join(root,"work")
+	alias:=filepath.Join(root,"alias")
+	if err:=os.Mkdir(work,0700);err!=nil{t.Fatal(err)}
+	if err:=os.Symlink(work,alias);err!=nil{t.Fatal(err)}
+	external:=filepath.Join(root,"secret")
+	internal:=filepath.Join(work,"secret")
+	for _,p:=range []string{external,internal}{if err:=os.WriteFile(p,[]byte("test"),0600);err!=nil{t.Fatal(err)}}
+	link:=filepath.Join(work,"link")
+	if err:=os.Symlink(external,link);err!=nil{t.Fatal(err)}
+	if _,err:=privateSecret(internal,[]string{alias});err==nil{t.Fatal("resolved workspace secret accepted")}
+	if _,err:=privateSecret(link,[]string{work});err==nil{t.Fatal("workspace-controlled secret path accepted")}
+	if text,err:=privateSecret(external,[]string{alias});err!=nil||text!="test"{t.Fatalf("external secret: %q %v",text,err)}
+}
