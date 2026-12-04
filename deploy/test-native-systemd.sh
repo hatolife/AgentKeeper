@@ -118,7 +118,28 @@ case " $* " in
 esac
 SH
 chmod 0755 "$tmp/codex"
-sh "$repo/deploy/prepare-native.sh" "$bins" "$tmp/codex"
+# 公式standaloneと同じ相対配置を持つfixtureで、新規導入のコピーを検証する。
+pkg="$tmp/package"
+mkdir -p "$pkg/bin" "$pkg/codex-resources" "$pkg/codex-path"
+cp "$tmp/codex" "$pkg/bin/codex"
+printf '{}\n' >"$pkg/codex-package.json"
+cp /bin/true "$pkg/bin/codex-code-mode-host"
+cp /bin/true "$pkg/bin/codex-exec-server"
+cp /bin/true "$pkg/codex-resources/bwrap"
+cp /bin/true "$pkg/codex-path/rg"
+ln -s bin/codex "$pkg/codex"
+ln -s /bin/sh "$pkg/external"
+if sh "$repo/deploy/prepare-native.sh" "$bins" "$pkg/codex"; then echo 'External package link was accepted' >&2; exit 1; fi
+test ! -e "$root"
+rm "$pkg/external"
+sh "$repo/deploy/prepare-native.sh" "$bins" "$pkg/codex"
+test "$(readlink "$opt/tools/codex")" = codex-package/bin/codex
+for p in bin/codex bin/codex-code-mode-host bin/codex-exec-server codex-package.json codex-resources/bwrap codex-path/rg; do
+	cmp "$pkg/$p" "$opt/tools/codex-package/$p"
+	test "$(stat -c %u "$opt/tools/codex-package/$p")" = 0
+	runuser -u ak-native-worker -- test ! -w "$opt/tools/codex-package/$p"
+done
+printf '%s\n' 'PASS: standalone package layout, ownership and external link rejection.'
 if sh "$repo/deploy/prepare-native.sh" "$bins" "$tmp/codex"; then echo 'Existing path was accepted' >&2; exit 1; fi
 sed -i 's/REPLACE_WITH_APPROVED_MODEL/smoke/g; s/"max_attempts":[[:space:]]*[0-9][0-9]*/"max_attempts": 10/' "$etc/controller.json"
 sed -i 's/_MODEL=$/_MODEL=smoke/g' "$etc/agents.env"
@@ -236,6 +257,7 @@ check true completed
 printf '%s\n' 'PASS: controller crash recovery preserves completed task and explicit pause.'
 # 同じunitで実Codexを起動する。認証なし、推論なし、Controller停止中。
 systemctl stop agentkeeper-native-controller agentkeeper-native-worker agentkeeper-native-supervisor
+rm "$opt/tools/codex"
 install -m 0755 "$realcodex" "$opt/tools/codex"
 # 実推論なしで、実Codexのコマンドsandbox内から利用できる操作を確認する。
 as_controller git -C "$root/project/repo" worktree add -q -b fixture-sandbox "$root/project/trees/fixture-sandbox" HEAD
