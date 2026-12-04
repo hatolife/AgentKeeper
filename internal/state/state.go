@@ -65,6 +65,8 @@ type Task struct {
 type State struct {
 	Version int `json:"version"`
 	Paused bool `json:"paused"`
+	DiscordScope string `json:"discord_scope,omitempty"`
+	DiscordCursor string `json:"discord_cursor,omitempty"`
 	Tasks map[string]Task `json:"tasks"`
 }
 

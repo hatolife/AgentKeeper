@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/hatolife/AgentKeeper/internal/githubtasks"
+	"github.com/hatolife/AgentKeeper/internal/discord"
 )
 
 type Config struct {
@@ -23,6 +24,8 @@ type Config struct {
 	WorktreeRoot string `json:"worktree_root,omitempty"`
 	BaseRef string `json:"base_ref,omitempty"`
 	GitHub *githubtasks.Settings `json:"github,omitempty"`
+	Discord *discord.Settings `json:"discord,omitempty"`
+	HeartbeatURLFile string `json:"heartbeat_url_file,omitempty"`
 }
 
 // Defaultは軽量な常駐動作の初期値を返す。
@@ -59,6 +62,8 @@ func (c Config) Validate() error {
 		if err := c.GitHub.Validate(); err != nil { return err }
 		if c.WorktreeRoot == "" || !filepath.IsAbs(c.GitHub.TokenFile) { return fmt.Errorf("GitHub requires worktree_root and absolute token_file") }
 	}
+	if c.Discord != nil { if err:=c.Discord.Validate();err!=nil{return err} }
+	if c.HeartbeatURLFile!="" && !filepath.IsAbs(c.HeartbeatURLFile){return fmt.Errorf("heartbeat_url_file must be absolute")}
 	for _, p := range []*AgentProfile{c.WorkerAgent,c.SupervisorAgent} { if p != nil { if err := p.Validate(); err != nil { return err } } }
 	return nil
 }
