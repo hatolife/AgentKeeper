@@ -29,6 +29,7 @@ type Settings struct{
 	ReportSeconds int `json:"report_seconds,omitempty"`
 	AlertUserID string `json:"alert_user_id,omitempty"`
 	IncludeReasons bool `json:"include_reasons,omitempty"`
+	SlashApplicationID string `json:"slash_application_id,omitempty"`
 }
 
 func snowflake(s string)uint64{n,err:=strconv.ParseUint(s,10,64);if err!=nil || strconv.FormatUint(n,10)!=s{return 0};return n}
@@ -39,6 +40,7 @@ func (s Settings) Validate()error{
 	if s.AlertUserID!="" && !s.allowed(s.AlertUserID){return fmt.Errorf("Discord alert user must be authorized")}
 	if s.PollSeconds!=0 && (s.PollSeconds<5 || s.PollSeconds>3600){return fmt.Errorf("Discord poll_seconds must be 5..3600")}
 	if s.ReportSeconds!=0 && (s.ReportSeconds<60 || s.ReportSeconds>86400){return fmt.Errorf("Discord report_seconds must be 60..86400")}
+	if s.SlashApplicationID!="" && snowflake(s.SlashApplicationID)==0{return fmt.Errorf("invalid Discord application ID")}
 	return nil
 }
 func(s Settings) PollInterval()time.Duration{if s.PollSeconds==0{return 10*time.Second};return time.Duration(s.PollSeconds)*time.Second}

@@ -1,0 +1,17 @@
+[Service]
+DynamicUser=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateDevices=yes
+PrivateNetwork=yes
+TemporaryFileSystem=/tmp:size=1G
+TasksMax=64
+MemoryMax=2G
+RuntimeMaxSec=9min
+InaccessiblePaths=/var/lib/agentkeeper-native/controller /var/lib/agentkeeper-native/project /var/lib/agentkeeper-native/worker /var/lib/agentkeeper-native/supervisor /etc/agentkeeper-native /run/agentkeeper-agents
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+BindReadOnlyPaths=/var/lib/agentkeeper-native/install/trusted/commit-verifier:/opt/agentkeeper-commit-verifier
+ExecStart=/opt/agentkeeper-commit-verifier/verify-commit --server /opt/agentkeeper-commit-verifier/check-commit

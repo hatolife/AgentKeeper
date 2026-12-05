@@ -38,3 +38,15 @@ Controller と Worker の共有プロジェクト領域は書込み可能で、S
 一時の独立検証unitは固定依存とpicotoolのディレクトリだけを読み取り専用bindし、Controllerの設定・状態・ロールソケットのパスを遮断した。ネットワークを分離した状態でPico integratedのUF2生成と終了コード0を確認した。通常環境と隔離環境でUF2のSHA256は異なる。通常ビルドのELFに一時作業パスの文字列が含まれることを確認した。
 
 C03は専用の `hatolife/AgentKeeper-Test` と別の停止済みstateに対し、`github-sync` を使って確認した。許可されたIssueのみが登録され、再同期の重複はなく、許可作者不一致・ラベル除去・閉鎖・編集は実行資格を失う。C04は対象限定の書込み承認後に、別の試験用stateと試験用ブランチで実施する。
+
+### Controller と隔離検証サービスの接続
+
+`deploy/native/verify-commit.py` を管理者所有の `install/trusted/verify-commit` に配置し、サーバー用の同じプログラムと管理者が固定した試験を `install/trusted/commit-verifier/{verify-commit,check-commit}` に配置する。socket と service の例は `deploy/native/agentkeeper-verify*.example` にある。Controller の `-verify-command` にクライアントを指定する。ローカルタスクでは `-verify-commit` も指定する。検証対象の SHA を持たない要求は失敗する。
+
+クライアントは対象コミットの履歴を Git bundle として送信する。検証サービスが別 UID、ネットワーク隔離、専用の一時領域で SHA を再照合してから展開し、固定の試験のみを実行する。Controllerは成功応答を受けた後に作業ツリーを再照合する。bundle は64 MiBまで。上流依存を検証で使う場合は管理者所有の固定版ディレクトリを読み取り専用で bind し、試験コマンドのタイムアウトと一時領域の容量を実測に合わせる。異なる用途は別のソケットと固定試験を用意する。
+
+### チケット登録候補の生成
+
+`deploy/keycore-tasks.py` は KeyCore clone、フル SHA、管理者管理の JSON 計画を引数に取る。計画は `ticket`（4桁の文字列）、`priority`（0〜100）、`objective`、`acceptance` と任意の `depends`（チケット番号の配列）を持つ行の配列。完了状態と親チケットは対象 SHA の `issue/` を正本とし、完了済みと0064配下を実行候補から除外する。依存関係はチケットの親子関係から推測せず、作業を止める前提だけを計画に明記する。
+
+`--state` に同じ構成の状態スナップショットを渡すと、登録済みの ID を除外し、検証済みコミットを持つ依存タスクを判定に使う。出力 `ready` の各要素は既存の `-mode enqueue -task-file` に対応する。受入条件にはチケットの進捗記録と一覧再生成を含む。常駐 Controller では `keycore.planner` と `keycore.plan_file` に管理者管理ファイルの絶対パスを指定する。`base_ref` のコミットを読み、`-verify-commit` を必須として定期取り込みする。判定失敗時はKeyCoreタスクを保留する。進捗はWorkerが専用ブランチ上でチケットに記録し、Controllerが正本を直接書き替える設定は持たない。公開と本番への反映は別途受け入れる。
