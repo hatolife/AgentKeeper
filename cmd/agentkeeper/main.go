@@ -57,7 +57,7 @@ func init() {
 func main() {
 	var o options
 	flag.StringVar(&o.configPath,"config","configs/example.json","設定ファイル")
-	flag.StringVar(&o.mode,"mode","validate","validate, enqueue, status, run, pause, resume, retry, handoff")
+	flag.StringVar(&o.mode,"mode","validate","validate, enqueue, status, run, github-sync, pause, resume, retry, handoff")
 	flag.StringVar(&o.taskFile,"task-file","","新規タスクJSON")
 	flag.StringVar(&o.taskID,"task-id","","保留中のタスクID")
 	flag.StringVar(&o.instruction,"instruction","","保留解除または引き継ぎの指示")
@@ -105,6 +105,8 @@ func run(ctx context.Context,o options) error {
 		return store.Update(func(s *state.State)error { return s.Handoff(o.taskID,o.role,o.instruction,time.Now()) })
 	case "run":
 		return serve(ctx,cfg,store,o)
+	case "github-sync":
+		return syncGitHubPaused(ctx, cfg, store, o.workspace)
 	default:
 		return fmt.Errorf("unknown mode: %s",o.mode)
 	}
