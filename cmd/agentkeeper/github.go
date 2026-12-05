@@ -2,13 +2,59 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
+	"sort"
 	"strings"
+	"time"
 
+	"github.com/hatolife/AgentKeeper/internal/config"
 	"github.com/hatolife/AgentKeeper/internal/githubtasks"
+	"github.com/hatolife/AgentKeeper/internal/state"
 )
+
+// syncGitHubPausedは停止中の受入用キューを同期し、実行許可IDだけを表示する。
+func syncGitHubPaused(ctx context.Context, cfg config.Config, store *state.Store, workspace string) error {
+	if cfg.GitHub == nil || cfg.GitHub.Publish || workspace == "" {
+		return fmt.Errorf("github-sync requires a workspace and GitHub import with publication disabled")
+	}
+	snapshot, err := store.Snapshot()
+	if err != nil {
+		return err
+	}
+	if !snapshot.Paused {
+		return fmt.Errorf("github-sync requires a paused queue")
+	}
+	repo, err := filepath.Abs(workspace)
+	if err != nil {
+		return err
+	}
+	roots := []string{repo}
+	if cfg.WorktreeRoot != "" {
+		roots = append(roots, cfg.WorktreeRoot)
+	}
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	source, err := githubSource(ctx, *cfg.GitHub, repo, roots)
+	if err != nil {
+		return err
+	}
+	eligible, err := source.Sync(ctx, store, time.Now())
+	if err != nil {
+		return err
+	}
+	ids := make([]string, 0, len(eligible))
+	for id := range eligible {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	return json.NewEncoder(os.Stdout).Encode(struct {
+		Eligible []string `json:"eligible"`
+	}{Eligible: ids})
+}
 
 // githubSourceは作業リポジトリと許可されたGitHubリポジトリの一致を確認する。
 func githubSource(ctx context.Context,s githubtasks.Settings,repo string,roots []string)(*githubtasks.Source,error){

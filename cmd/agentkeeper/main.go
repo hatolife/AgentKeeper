@@ -34,6 +34,7 @@ type options struct {
 	workspace string
 	codexHome string
 	verifyCommand string
+	verifyCommit bool
 	reconcileCommand string
 	progressCommand string
 	once bool
@@ -56,7 +57,7 @@ func init() {
 func main() {
 	var o options
 	flag.StringVar(&o.configPath,"config","configs/example.json","設定ファイル")
-	flag.StringVar(&o.mode,"mode","validate","validate, enqueue, status, run, pause, resume, retry, handoff")
+	flag.StringVar(&o.mode,"mode","validate","validate, enqueue, status, run, github-sync, pause, resume, retry, handoff")
 	flag.StringVar(&o.taskFile,"task-file","","新規タスクJSON")
 	flag.StringVar(&o.taskID,"task-id","","保留中のタスクID")
 	flag.StringVar(&o.instruction,"instruction","","保留解除または引き継ぎの指示")
@@ -64,6 +65,7 @@ func main() {
 	flag.StringVar(&o.workspace,"workspace","","作業対象Gitリポジトリ")
 	flag.StringVar(&o.codexHome,"codex-home","","専用Codex認証・セッションディレクトリ")
 	flag.StringVar(&o.verifyCommand,"verify-command","","管理者が指定した絶対パスの検証コマンド")
+	flag.BoolVar(&o.verifyCommit,"verify-commit",false,"ローカルタスクも専用ブランチのコミットを検証対象にする")
 	flag.StringVar(&o.reconcileCommand,"reconcile-command","","管理者が指定した絶対パスの照合コマンド")
 	flag.StringVar(&o.progressCommand,"progress-command","","管理者が指定した絶対パスの進捗コマンド")
 	flag.BoolVar(&o.once,"once",false,"一操作のみ実行")
@@ -103,6 +105,8 @@ func run(ctx context.Context,o options) error {
 		return store.Update(func(s *state.State)error { return s.Handoff(o.taskID,o.role,o.instruction,time.Now()) })
 	case "run":
 		return serve(ctx,cfg,store,o)
+	case "github-sync":
+		return syncGitHubPaused(ctx, cfg, store, o.workspace)
 	default:
 		return fmt.Errorf("unknown mode: %s",o.mode)
 	}
@@ -124,6 +128,7 @@ func readTask(path string)(taskSpec,error) {
 
 func serve(ctx context.Context,cfg config.Config,store *state.Store,o options)error {
 	if o.workspace == "" || !filepath.IsAbs(o.verifyCommand) { return fmt.Errorf("run requires workspace and an absolute trusted verify-command") }
+	if o.verifyCommit && cfg.WorktreeRoot == "" { return fmt.Errorf("verify-commit requires a worktree root") }
 	dir,err := filepath.Abs(o.workspace)
 	if err != nil { return err }
 	dir,err = filepath.EvalSymlinks(dir)
@@ -168,7 +173,7 @@ func serve(ctx context.Context,cfg config.Config,store *state.Store,o options)er
 	worker.RequireWorkspaceHandoff = cfg.WorktreeRoot != ""
 	supervisor.RequireWorkspaceHandoff = cfg.WorktreeRoot != ""
 	verification := checks.Commands{Workspace:workspace,VerifyCommand:o.verifyCommand,ReconcileCommand:o.reconcileCommand,ProgressCommand:o.progressCommand}
-	e := engine.Engine{Store:store,Worker:worker,Supervisor:supervisor,Checks:publicationChecks{Commands:verification,store:store},MaxAttempts:cfg.MaxAttempts}
+	e := engine.Engine{Store:store,Worker:worker,Supervisor:supervisor,Checks:publicationChecks{Commands:verification,store:store,verifyLocalCommit:o.verifyCommit},MaxAttempts:cfg.MaxAttempts}
 	controller:=&control.Controller{Store:store}
 	watch:=&control.Watch{}
 	e.OnStart=func(t state.Task){watch.Start(t,time.Now())}

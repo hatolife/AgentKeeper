@@ -20,3 +20,5 @@ GitHubのfine-grained personal access tokenは対象の1リポジトリに限定
 controller.jsonの既存のDiscord・エージェント設定は維持する。対象の専用repoのoriginとrepositoryを一致させ、base_refに取得済みのorigin/main等を指定する。受入用Issueは許可した作者が作成し、完了条件を明記してagentkeeper-readyラベルを付ける。最初はpause状態のままControllerを起動し、Discord tasksで取り込みを確認する。対象外ラベルや作者、編集済みのIssueが実行可能にならないことを試験する。再開前に固定の独立verifierと対象worktreeの隔離を確認する。GitHub由来のタスクはpublish=falseでもcleanなコミットと独立検証が完了条件になるため、Workerの固定Git操作に必要なローカルGit著者名・メールを設定する。未検証のまま本番タスクを登録しない。
 
 詳細な受入記録は#11へ追記する。C03の取り込み成功はC04のpush・PR成功と区別する。
+
+取り込みだけを切り分ける場合は、稼働中のControllerとは別の試験用stateを `-mode pause` で停止状態にし、試験用設定で `-mode github-sync -workspace /path/to/test-repo` を実行する。試験repoのoriginを対象と一致させ、`publish=false` を指定する。このモードは1回だけ同期し、実行資格のあるタスクIDをJSONで表示する。エージェント、Discord、公開処理は起動しない。同期後に `-mode status` でキューの重複がないことを確認できる。Issue編集等による資格取消し後も、既存タスクは記録として保持される。

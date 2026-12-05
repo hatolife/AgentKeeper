@@ -42,3 +42,28 @@ func TestTrustedCommandWorkspaceSymlinks(t *testing.T) {
 		})
 	}
 }
+
+func TestVerifyRevisionPassesCommit(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, "workspace")
+	if err := os.Mkdir(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	const commit = "0123456789abcdef0123456789abcdef01234567"
+	command := filepath.Join(root, "verify")
+	script := "#!/bin/sh\ntest \"$AGENTKEEPER_VERIFY_COMMIT\" = " + commit + "\n"
+	if err := os.WriteFile(command, []byte(script), 0700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("AGENTKEEPER_VERIFY_COMMIT", commit)
+	checks := Commands{
+		Workspace: func(state.Task) (string, error) { return dir, nil },
+		VerifyCommand: command,
+	}
+	if ok, _, err := checks.Verify(context.Background(), state.Task{}); ok || err != nil {
+		t.Fatalf("inherited revision: ok=%v, err=%v", ok, err)
+	}
+	if ok, _, err := checks.VerifyRevision(context.Background(), state.Task{}, commit); !ok || err != nil {
+		t.Fatalf("explicit revision: ok=%v, err=%v", ok, err)
+	}
+}
