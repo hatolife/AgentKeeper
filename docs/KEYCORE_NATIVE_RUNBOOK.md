@@ -38,3 +38,9 @@ Controller と Worker の共有プロジェクト領域は書込み可能で、S
 一時の独立検証unitは固定依存とpicotoolのディレクトリだけを読み取り専用bindし、Controllerの設定・状態・ロールソケットのパスを遮断した。ネットワークを分離した状態でPico integratedのUF2生成と終了コード0を確認した。通常環境と隔離環境でUF2のSHA256は異なる。通常ビルドのELFに一時作業パスの文字列が含まれることを確認した。
 
 C03は専用の `hatolife/AgentKeeper-Test` と別の停止済みstateに対し、`github-sync` を使って確認した。許可されたIssueのみが登録され、再同期の重複はなく、許可作者不一致・ラベル除去・閉鎖・編集は実行資格を失う。C04は対象限定の書込み承認後に、別の試験用stateと試験用ブランチで実施する。
+
+### Controller と隔離検証サービスの接続
+
+`deploy/native/verify-commit.py` を管理者所有の `install/trusted/verify-commit` に配置し、サーバー用の同じプログラムと管理者が固定した試験を `install/trusted/commit-verifier/{verify-commit,check-commit}` に配置する。socket と service の例は `deploy/native/agentkeeper-verify*.example` にある。Controller の `-verify-command` にクライアントを指定する。ローカルタスクでは `-verify-commit` も指定する。検証対象の SHA を持たない要求は失敗する。
+
+クライアントは対象コミットの履歴を Git bundle として送信する。検証サービスが別 UID、ネットワーク隔離、専用の一時領域で SHA を再照合してから展開し、固定の試験のみを実行する。Controllerは成功応答を受けた後に作業ツリーを再照合する。bundle は64 MiBまで。上流依存を検証で使う場合は管理者所有の固定版ディレクトリを読み取り専用で bind し、試験コマンドのタイムアウトと一時領域の容量を実測に合わせる。異なる用途は別のソケットと固定試験を用意する。

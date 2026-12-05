@@ -1,0 +1,10 @@
+[Socket]
+ListenStream=/run/agentkeeper-verify/control.sock
+SocketUser=ak-native-controller
+SocketGroup=ak-native-controller
+SocketMode=0600
+Accept=yes
+MaxConnections=2
+
+[Install]
+WantedBy=sockets.target
