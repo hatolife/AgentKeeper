@@ -34,6 +34,7 @@ type options struct {
 	workspace string
 	codexHome string
 	verifyCommand string
+	verifyCommit bool
 	reconcileCommand string
 	progressCommand string
 	once bool
@@ -64,6 +65,7 @@ func main() {
 	flag.StringVar(&o.workspace,"workspace","","作業対象Gitリポジトリ")
 	flag.StringVar(&o.codexHome,"codex-home","","専用Codex認証・セッションディレクトリ")
 	flag.StringVar(&o.verifyCommand,"verify-command","","管理者が指定した絶対パスの検証コマンド")
+	flag.BoolVar(&o.verifyCommit,"verify-commit",false,"ローカルタスクも専用ブランチのコミットを検証対象にする")
 	flag.StringVar(&o.reconcileCommand,"reconcile-command","","管理者が指定した絶対パスの照合コマンド")
 	flag.StringVar(&o.progressCommand,"progress-command","","管理者が指定した絶対パスの進捗コマンド")
 	flag.BoolVar(&o.once,"once",false,"一操作のみ実行")
@@ -124,6 +126,7 @@ func readTask(path string)(taskSpec,error) {
 
 func serve(ctx context.Context,cfg config.Config,store *state.Store,o options)error {
 	if o.workspace == "" || !filepath.IsAbs(o.verifyCommand) { return fmt.Errorf("run requires workspace and an absolute trusted verify-command") }
+	if o.verifyCommit && cfg.WorktreeRoot == "" { return fmt.Errorf("verify-commit requires a worktree root") }
 	dir,err := filepath.Abs(o.workspace)
 	if err != nil { return err }
 	dir,err = filepath.EvalSymlinks(dir)
@@ -168,7 +171,7 @@ func serve(ctx context.Context,cfg config.Config,store *state.Store,o options)er
 	worker.RequireWorkspaceHandoff = cfg.WorktreeRoot != ""
 	supervisor.RequireWorkspaceHandoff = cfg.WorktreeRoot != ""
 	verification := checks.Commands{Workspace:workspace,VerifyCommand:o.verifyCommand,ReconcileCommand:o.reconcileCommand,ProgressCommand:o.progressCommand}
-	e := engine.Engine{Store:store,Worker:worker,Supervisor:supervisor,Checks:publicationChecks{Commands:verification,store:store},MaxAttempts:cfg.MaxAttempts}
+	e := engine.Engine{Store:store,Worker:worker,Supervisor:supervisor,Checks:publicationChecks{Commands:verification,store:store,verifyLocalCommit:o.verifyCommit},MaxAttempts:cfg.MaxAttempts}
 	controller:=&control.Controller{Store:store}
 	watch:=&control.Watch{}
 	e.OnStart=func(t state.Task){watch.Start(t,time.Now())}

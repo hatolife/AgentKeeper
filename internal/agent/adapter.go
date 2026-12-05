@@ -84,12 +84,12 @@ func (a Adapter) invoke(ctx context.Context, task state.Task, role Role, prompt,
 	task.SessionHistory = nil
 	task.Workspace = ""
 	var dependencyCommits []string
-	if task.SourceIssue>0 {
+	if len(task.Dependencies)>0 {
 		st,err:=a.Store.Snapshot()
 		if err!=nil{return Result{},err}
 		for _,id:=range task.Dependencies {
 			dep:=st.Tasks[id]
-			if dep.SourceIssue>0 && dep.Status==state.Completed && dep.VerifiedCommit!="" { dependencyCommits=append(dependencyCommits,dep.VerifiedCommit) }
+			if dep.Status==state.Completed && dep.VerifiedCommit!="" { dependencyCommits=append(dependencyCommits,dep.VerifiedCommit) }
 		}
 	}
 	if len(dependencyCommits)>0 {

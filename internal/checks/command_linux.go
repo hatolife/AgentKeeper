@@ -27,29 +27,34 @@ type Commands struct {
 }
 
 func (c Commands) Verify(ctx context.Context,t state.Task)(bool,string,error) {
+	return c.VerifyRevision(ctx,t,"")
+}
+
+// VerifyRevisionは固定の検証プログラムに検証対象のコミットを渡す。
+func (c Commands) VerifyRevision(ctx context.Context,t state.Task,revision string)(bool,string,error) {
 	if c.VerifyCommand == "" { return false,"trusted verifier not configured",nil }
-	_, err := c.run(ctx,t,c.VerifyCommand)
+	_, err := c.run(ctx,t,c.VerifyCommand,revision)
 	if err != nil { return false,"trusted verifier failed",nil }
 	return true,"trusted verifier exited successfully",nil
 }
 
 func (c Commands) Reconcile(ctx context.Context,t state.Task)(bool,string,error) {
 	if c.ReconcileCommand == "" { return false,"trusted reconciliation command not configured",nil }
-	_, err := c.run(ctx,t,c.ReconcileCommand)
+	_, err := c.run(ctx,t,c.ReconcileCommand,"")
 	if err != nil { return false,"trusted reconciliation command failed",nil }
 	return true,"trusted reconciliation exited successfully",nil
 }
 
 func (c Commands) Progress(ctx context.Context,t state.Task)(string,error) {
 	if c.ProgressCommand == "" { return "",nil }
-	data, err := c.run(ctx,t,c.ProgressCommand)
+	data, err := c.run(ctx,t,c.ProgressCommand,"")
 	if err != nil { return "",err }
 	if strings.TrimSpace(string(data)) == "" { return "",fmt.Errorf("empty progress fingerprint") }
 	h := sha256.Sum256(data)
 	return hex.EncodeToString(h[:]),nil
 }
 
-func (c Commands) run(ctx context.Context,t state.Task,path string)([]byte,error) {
+func (c Commands) run(ctx context.Context,t state.Task,path,revision string)([]byte,error) {
 	if c.Workspace == nil || !filepath.IsAbs(path) { return nil,fmt.Errorf("trusted absolute command and workspace required") }
 	dir,err := c.Workspace(t)
 	if err != nil { return nil,err }
@@ -80,6 +85,7 @@ func (c Commands) run(ctx context.Context,t state.Task,path string)([]byte,error
 	for _,key := range []string{"PATH","LANG","LC_ALL","TMPDIR","HOME","USER","SSL_CERT_FILE","SSL_CERT_DIR"} {
 		if value,ok := os.LookupEnv(key); ok { cmd.Env = append(cmd.Env,key+"="+value) }
 	}
+	if revision != "" { cmd.Env = append(cmd.Env,"AGENTKEEPER_VERIFY_COMMIT="+revision) }
 	if cmd.Env == nil { cmd.Env = []string{} }
 	cmd.Stderr = io.Discard
 	out := &limitedBuffer{limit:4096}
