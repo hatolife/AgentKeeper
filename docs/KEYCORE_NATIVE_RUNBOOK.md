@@ -30,3 +30,11 @@ Controller と Worker の共有プロジェクト領域は書込み可能で、S
 稼働中は認可済みの [Discord 指示](DISCORD.md) を使う。`status`、`tasks`、`detail ID` で状況を確認する。`pause` は現在の操作の終了後に新規操作を止め、`stop` は実行中の操作を取り消して停止を永続化する。副作用の結果が不明なら、対象コミット、PR、試験結果を照合してから `retry ID` を使う。追加指示は非実行中タスクへ `instruct ID 指示`、停止解除は `resume`。
 
 ホスト側で停止する場合は Controller、Worker、Supervisor の順で `systemctl stop` する。停止中に `agentkeeper -config <対象設定> -mode status` で状態を確認できる。設定、state、認証を含むロール別 HOME、Git 共通領域と全 worktree を所有者・ACL込みでアクセス制限された場所へ保全する。復元時は元と同じパスとプロファイルを照合し、Worker・Supervisor、Controller の順で起動する。意図的な停止の解除は明示指示で行う。既存スモークへ戻す場合は旧ユニット設定と旧構成を選び、KeyCore 専用状態は保全する。
+
+## ARM依存と取り込みの追加受入
+
+固定版上流とビルド済みpicotool 2.1.1は、`/var/lib/agentkeeper-native/install/keycore-arm` の `upstream/`、`picotool/` に管理者所有で配置した。専用checkoutの指定コミットから展開したクリーンな作業領域で `scripts/fetch-upstream.sh`、`scripts/verify-upstream-archive.py`、`scripts/build-auth.sh` を使用した。picotoolは既存の生成手順に従い `PICOTOOL_NO_LIBUSB=ON` でビルドした。
+
+一時の独立検証unitは固定依存とpicotoolのディレクトリだけを読み取り専用bindし、Controllerの設定・状態・ロールソケットのパスを遮断した。ネットワークを分離した状態でPico integratedのUF2生成と終了コード0を確認した。通常環境と隔離環境でUF2のSHA256は異なる。通常ビルドのELFに一時作業パスの文字列が含まれることを確認した。
+
+C03は専用の `hatolife/AgentKeeper-Test` と別の停止済みstateに対し、`github-sync` を使って確認した。許可されたIssueのみが登録され、再同期の重複はなく、許可作者不一致・ラベル除去・閉鎖・編集は実行資格を失う。C04は対象限定の書込み承認後に、別の試験用stateと試験用ブランチで実施する。
