@@ -102,3 +102,9 @@ sudo install -o ak-native-controller -g ak-native-controller -m 0600 /dev/null /
 結果を #11 のC05と #12 のB04へ記録する。実Discordの認証・通知・操作試験が済むまで実環境受入は未完了。
 
 保留・人間待ち通知には固定の状態情報と対応案を追加する。詳細なモデル報告は管理者がローカルで確認する。`detail ID` も既存のユーザー認可を経由し、状態を変更しない。`include_reasons=true` は従来どおり明示的な情報送信許可であり、既定はfalse。
+
+## スラッシュコマンド
+
+`discord.slash_application_id` に Discord アプリケーション ID を指定すると、設定したサーバーに `/agentkeeper command:<指示>` を登録する。指示の形式と許可ユーザー・サーバー・チャンネルはメンション方式と共通。応答は操作した利用者にだけ表示する。登録には既存の Bot 認証と対象サーバーへの application commands の許可が必要。設定追加後に専用サーバーで `status` から確認する。
+
+Gateway は特権インテントを要求しない。Heartbeat ACK が途絶すると再接続し、可能なら同じセッションを再開する。再配送された interaction ID は永続状態で照合する。メンション方式は別のループとカーソルで動作する。WebSocket のフレーミングと接続管理に固定版の gorilla/websocket を使用する。
