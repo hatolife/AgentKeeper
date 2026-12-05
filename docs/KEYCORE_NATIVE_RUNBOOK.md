@@ -49,4 +49,4 @@ C03は専用の `hatolife/AgentKeeper-Test` と別の停止済みstateに対し�
 
 `deploy/keycore-tasks.py` は KeyCore clone、フル SHA、管理者管理の JSON 計画を引数に取る。計画は `ticket`（4桁の文字列）、`priority`（0〜100）、`objective`、`acceptance` と任意の `depends`（チケット番号の配列）を持つ行の配列。完了状態と親チケットは対象 SHA の `issue/` を正本とし、完了済みと0064配下を実行候補から除外する。依存関係はチケットの親子関係から推測せず、作業を止める前提だけを計画に明記する。
 
-`--state` に同じ構成の状態スナップショットを渡すと、登録済みの ID を除外し、検証済みコミットを持つ依存タスクを判定に使う。出力 `ready` の各要素は既存の `-mode enqueue -task-file` に対応する。受入条件にはチケットの進捗記録と一覧再生成を含む。このツールは候補を生成し、Controller の自動取り込みやチケットの書き戻しは別の接続作業になる。
+`--state` に同じ構成の状態スナップショットを渡すと、登録済みの ID を除外し、検証済みコミットを持つ依存タスクを判定に使う。出力 `ready` の各要素は既存の `-mode enqueue -task-file` に対応する。受入条件にはチケットの進捗記録と一覧再生成を含む。常駐 Controller では `keycore.planner` と `keycore.plan_file` に管理者管理ファイルの絶対パスを指定する。`base_ref` のコミットを読み、`-verify-commit` を必須として定期取り込みする。判定失敗時はKeyCoreタスクを保留する。進捗はWorkerが専用ブランチ上でチケットに記録し、Controllerが正本を直接書き替える設定は持たない。公開と本番への反映は別途受け入れる。

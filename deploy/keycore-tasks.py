@@ -101,7 +101,10 @@ if __name__ == '__main__':
 		numbers = [row['ticket'] for row in plan]
 		if len(numbers) != len(set(numbers)):
 			raise ValueError('duplicate ticket in plan')
-		state = json.loads(args.state.read_text())['tasks'] if args.state else {}
+		state = {} if args.state is None else (
+			json.load(sys.stdin)['tasks'] if args.state == pathlib.Path('-')
+			else json.loads(args.state.read_text())['tasks']
+		)
 		output = proposals(*read_commit(args.repo, args.revision), plan, state)
 		print(json.dumps(output, ensure_ascii=False, indent=2))
 	except (KeyError, OSError, TypeError, ValueError, subprocess.SubprocessError) as error:
