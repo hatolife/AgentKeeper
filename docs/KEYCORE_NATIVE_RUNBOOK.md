@@ -44,3 +44,9 @@ C03は専用の `hatolife/AgentKeeper-Test` と別の停止済みstateに対し�
 `deploy/native/verify-commit.py` を管理者所有の `install/trusted/verify-commit` に配置し、サーバー用の同じプログラムと管理者が固定した試験を `install/trusted/commit-verifier/{verify-commit,check-commit}` に配置する。socket と service の例は `deploy/native/agentkeeper-verify*.example` にある。Controller の `-verify-command` にクライアントを指定する。ローカルタスクでは `-verify-commit` も指定する。検証対象の SHA を持たない要求は失敗する。
 
 クライアントは対象コミットの履歴を Git bundle として送信する。検証サービスが別 UID、ネットワーク隔離、専用の一時領域で SHA を再照合してから展開し、固定の試験のみを実行する。Controllerは成功応答を受けた後に作業ツリーを再照合する。bundle は64 MiBまで。上流依存を検証で使う場合は管理者所有の固定版ディレクトリを読み取り専用で bind し、試験コマンドのタイムアウトと一時領域の容量を実測に合わせる。異なる用途は別のソケットと固定試験を用意する。
+
+### チケット登録候補の生成
+
+`deploy/keycore-tasks.py` は KeyCore clone、フル SHA、管理者管理の JSON 計画を引数に取る。計画は `ticket`（4桁の文字列）、`priority`（0〜100）、`objective`、`acceptance` と任意の `depends`（チケット番号の配列）を持つ行の配列。完了状態と親チケットは対象 SHA の `issue/` を正本とし、完了済みと0064配下を実行候補から除外する。依存関係はチケットの親子関係から推測せず、作業を止める前提だけを計画に明記する。
+
+`--state` に同じ構成の状態スナップショットを渡すと、登録済みの ID を除外し、検証済みコミットを持つ依存タスクを判定に使う。出力 `ready` の各要素は既存の `-mode enqueue -task-file` に対応する。受入条件にはチケットの進捗記録と一覧再生成を含む。このツールは候補を生成し、Controller の自動取り込みやチケットの書き戻しは別の接続作業になる。
