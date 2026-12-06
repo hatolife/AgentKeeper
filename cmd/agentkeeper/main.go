@@ -146,7 +146,15 @@ func serve(ctx context.Context,cfg config.Config,store *state.Store,o options)er
 		if pathWithin(dir,root) || pathWithin(root,dir) { return fmt.Errorf("repository and worktree root must be disjoint") }
 		roots = append(roots,root)
 		manager := worktree.Manager{Repository:dir,Root:root,Base:cfg.BaseRef}
-		workspace = func(t state.Task)(string,error){ return manager.Ensure(workCtx,t.ID) }
+		workspace = func(t state.Task)(string,error){
+			taskManager := manager
+			if cfg.KeyCore!=nil && strings.HasPrefix(t.ID,"keycore-") && t.Workspace=="" {
+				var err error
+				taskManager,err=keyCoreWorktreeBase(workCtx,store,t,taskManager)
+				if err!=nil{return "",err}
+			}
+			return taskManager.Ensure(workCtx,t.ID)
+		}
 	}
 	stateDir,err := filepath.Abs(cfg.StateDir)
 	if err != nil { return err }

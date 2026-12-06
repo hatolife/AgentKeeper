@@ -12,7 +12,38 @@ import (
 
 	"github.com/hatolife/AgentKeeper/internal/config"
 	"github.com/hatolife/AgentKeeper/internal/state"
+	"github.com/hatolife/AgentKeeper/internal/worktree"
 )
+
+// keyCoreWorktreeBaseは検証済みの依存成果物をすべて含む基点を選ぶ。
+func keyCoreWorktreeBase(ctx context.Context, store *state.Store, task state.Task, manager worktree.Manager) (worktree.Manager, error) {
+	if len(task.Dependencies) == 0 {
+		return manager, nil
+	}
+	snapshot, err := store.Snapshot()
+	if err != nil {
+		return manager, err
+	}
+	base := manager.Base
+	if base == "" {
+		base = "HEAD"
+	}
+	for _, id := range task.Dependencies {
+		dep := snapshot.Tasks[id]
+		if dep.Status != state.Completed || dep.VerifiedCommit == "" {
+			return manager, fmt.Errorf("dependency has no verified commit: %s", id)
+		}
+		if manager.Contains(ctx, dep.VerifiedCommit, base) {
+			continue
+		}
+		if !manager.Contains(ctx, base, dep.VerifiedCommit) {
+			return manager, fmt.Errorf("dependencies have diverged: %s", id)
+		}
+		base = dep.VerifiedCommit
+	}
+	manager.Base = base
+	return manager, nil
+}
 
 // validateKeyCorePathsは作業領域外の管理者管理ファイルに限定する。
 func validateKeyCorePaths(settings config.KeyCoreSettings, roots []string) error {

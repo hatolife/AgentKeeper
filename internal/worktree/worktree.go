@@ -16,6 +16,12 @@ type Manager struct {
 	Base string
 }
 
+// Containsは同じリポジトリで先行・後続コミットの祖先関係を確認する。
+func (m Manager) Contains(ctx context.Context, ancestor, descendant string) bool {
+	_, err := git(ctx, m.Repository, "merge-base", "--is-ancestor", "--", ancestor, descendant)
+	return err == nil
+}
+
 // Ensureはタスク専用の作業ツリーを確保し、既存の変更を保持する。
 func (m Manager) Ensure(ctx context.Context, taskID string) (string, error) {
 	if strings.TrimSpace(taskID) == "" || !filepath.IsAbs(m.Repository) || !filepath.IsAbs(m.Root) { return "",fmt.Errorf("task ID and absolute repository/root required") }
