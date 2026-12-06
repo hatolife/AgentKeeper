@@ -185,6 +185,8 @@ func serve(ctx context.Context,cfg config.Config,store *state.Store,o options)er
 	}); err != nil { return err }
 	worker.RequireWorkspaceHandoff = cfg.WorktreeRoot != ""
 	supervisor.RequireWorkspaceHandoff = cfg.WorktreeRoot != ""
+	worker.IndependentFullSuite = cfg.KeyCore != nil
+	supervisor.IndependentFullSuite = cfg.KeyCore != nil
 	verification := checks.Commands{Workspace:workspace,VerifyCommand:o.verifyCommand,ReconcileCommand:o.reconcileCommand,ProgressCommand:o.progressCommand}
 	e := engine.Engine{Store:store,Worker:worker,Supervisor:supervisor,Checks:publicationChecks{Commands:verification,store:store,verifyLocalCommit:o.verifyCommit},MaxAttempts:cfg.MaxAttempts}
 	controller:=&control.Controller{Store:store}
