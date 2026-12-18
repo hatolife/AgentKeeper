@@ -61,3 +61,11 @@ sudo systemctl start agentkeeper-wbs-controller.service
 ## Markdown候補の照合（#26）
 
 `agentkeeper -mode wbs-candidates -workspace /path/to/WorldBreathStudio` はHEADの完全なコミットIDを固定し、`plan/README.md` の「並行可能な作業」と、そこから参照される版別個票の担当・状態をJSONで返す。作業中などで個票の状態が合わない場合は「確認待ち」を返す。Unity等の実行条件、依存関係、作業枠、他ブランチの変更は割り当て前に別途確認する。照合では状態やGitを更新しない。
+
+## 2026-12-18の受入記録
+
+- KeyCoreのController、Worker、Supervisor、検証ソケットは作業の前後でactiveかつenabled。Controllerと両endpointのPIDは変化なし。既存の設定・状態・認証・バイナリに変更なし。
+- PR #24は `7dbf7f8` でmainへ統合。ローカルのGo test、vet、raceと、CIのnative・Docker smokeに合格。Codex CLI互換性検査のDocker内namespace作成は既知の失敗があり、非特権ホスト上の検査は成功。
+- WBS-127を WBS main の `b87d012` へ反映。実Codexによる静的調査と別セッションのレビューを行い、SHA-256 bundleをネットワーク分離した別checkoutに展開して相対リンクと個票を照合した。Unity・VRChatは未実施。Unity実機はWBS-172。
+- 同一ユーザーの一時systemdサービス `agentkeeper-wbs-staging` で、実Codex Worker、読み取り専用Supervisor、bubblewrap内の相対リンク検査を通した。担当・受け渡しのタスクが17:15:12 JSTにcompletedとなり、WBS-172の試験準備は17:15:13 JSTに同じControllerから自動開始。担当・受け渡しの差分は最新mainで確認し、手動で `00449da` へ反映。自動開始はキューの完了判定直後に起き、main反映はその後。ユーザーサービスは試験で20分の上限を設定した。
+- WBS本番用の専用UID、systemdユニット、専用認証の実配置は管理者作業待ち。mainの自動統合と起動後の長期運用は受入前。進行は #25 と #26〜#32 に記録する。
