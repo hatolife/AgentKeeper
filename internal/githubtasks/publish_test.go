@@ -75,24 +75,32 @@ func TestCleanRevision(t *testing.T){
 }
 
 func TestBundle(t *testing.T){
+	for _, format := range []string{"sha1", "sha256"} {
+		t.Run(format, func(t *testing.T) {
+			testBundle(t, format)
+		})
+	}
+}
+
+func testBundle(t *testing.T, format string){
 	if _,err:=exec.LookPath("git");err!=nil{t.Skip("git unavailable")}
 	ctx:=context.Background()
 	dir:=t.TempDir()
 	id:="github:example/repo#1"
-	for _,args:=range [][]string{{"init","-b",Branch(id)},{"-c","user.name=Test","-c","user.email=test@example.invalid","commit","--allow-empty","-m","initial"}}{
+	for _,args:=range [][]string{{"init","--object-format="+format,"-b",Branch(id)},{"-c","user.name=Test","-c","user.email=test@example.invalid","commit","--allow-empty","-m","initial"}}{
 		if _,err:=gitOutput(ctx,dir,nil,args...);err!=nil{t.Fatal(err)}
 	}
 	sha,err:=CleanRevision(ctx,dir,id)
 	if err!=nil{t.Fatal(err)}
-	if !IncludesRevision(ctx,dir,sha) || IncludesRevision(ctx,dir,strings.Repeat("0",40)){t.Fatal("dependency ancestry mismatch")}
+	if !IncludesRevision(ctx,dir,sha) || IncludesRevision(ctx,dir,strings.Repeat("0",len(sha))) || (format=="sha256" && IncludesRevision(ctx,dir,sha[:40])){t.Fatal("dependency ancestry mismatch")}
 	bare,ref,err:=prepareBundle(ctx,t.TempDir(),state.Task{ID:id,Workspace:dir},sha)
 	if err!=nil{t.Fatal(err)}
 	remote:=filepath.Join(t.TempDir(),"remote.git")
-	if _,err:=gitOutput(ctx,bare,nil,"init","--bare",remote);err!=nil{t.Fatal(err)}
+	if _,err:=gitOutput(ctx,bare,nil,"init","--bare","--object-format="+format,remote);err!=nil{t.Fatal(err)}
 	if _,err:=gitOutput(ctx,bare,nil,"push","--",remote,sha+":"+ref);err!=nil{t.Fatal(err)}
 	got,err:=gitOutput(ctx,remote,nil,"rev-parse",ref)
 	if err!=nil || got!=sha{t.Fatalf("local push: %s %v",got,err)}
-	if _,_,err:=prepareBundle(ctx,t.TempDir(),state.Task{ID:id,Workspace:dir},strings.Repeat("0",40));err==nil{t.Fatal("incorrect revision accepted")}
+	if _,_,err:=prepareBundle(ctx,t.TempDir(),state.Task{ID:id,Workspace:dir},strings.Repeat("0",len(sha)));err==nil{t.Fatal("incorrect revision accepted")}
 }
 
 

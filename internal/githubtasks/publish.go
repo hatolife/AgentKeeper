@@ -19,7 +19,7 @@ import (
 	"github.com/hatolife/AgentKeeper/internal/state"
 )
 
-var commitPattern=regexp.MustCompile(`^[0-9a-f]{40}$`)
+var commitPattern=regexp.MustCompile(`^([0-9a-f]{40}|[0-9a-f]{64})$`)
 var branchPattern=regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$`)
 
 func validBranch(s string)bool{
@@ -122,7 +122,9 @@ func prepareBundle(ctx context.Context,root string,t state.Task,sha string)(stri
 	ref:="refs/heads/"+Branch(t.ID)
 	if _,err:=gitOutput(ctx,t.Workspace,nil,"bundle","create",bundle,ref);err!=nil{return "","",err}
 	bare:=filepath.Join(root,"repo.git")
-	if _,err:=gitOutput(ctx,root,nil,"init","--bare",bare);err!=nil{return "","",err}
+	format,err:=gitOutput(ctx,t.Workspace,nil,"rev-parse","--show-object-format")
+	if err!=nil || (format!="sha1" && format!="sha256"){return "","",fmt.Errorf("unsupported Git object format")}
+	if _,err:=gitOutput(ctx,root,nil,"init","--bare","--object-format="+format,bare);err!=nil{return "","",err}
 	if _,err:=gitOutput(ctx,bare,nil,"fetch","--no-tags","--",bundle,ref+":"+ref);err!=nil{return "","",err}
 	copied,err:=gitOutput(ctx,bare,nil,"rev-parse",ref)
 	if err!=nil || copied!=sha{return "","",fmt.Errorf("bundled commit did not match verification")}
@@ -132,7 +134,9 @@ func prepareBundle(ctx context.Context,root string,t state.Task,sha string)(stri
 // IncludesRevisionは依存成果物のコミットが現在のHEADに含まれることを検査する。
 func IncludesRevision(ctx context.Context,dir,sha string)bool{
 	if !commitPattern.MatchString(sha){return false}
-	_,err:=gitOutput(ctx,dir,nil,"merge-base","--is-ancestor",sha,"HEAD")
+	resolved,err:=gitOutput(ctx,dir,nil,"rev-parse","--verify","--end-of-options",sha+"^{commit}")
+	if err!=nil || resolved!=sha{return false}
+	_,err=gitOutput(ctx,dir,nil,"merge-base","--is-ancestor",sha,"HEAD")
 	return err==nil
 }
 
