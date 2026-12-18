@@ -21,3 +21,39 @@
 | M13 | 再起動、異常終了、通信切断、利用上限、競合、ディスク不足からの復旧と長時間運転を試験。 |
 
 初回受入ではWBSの実タスクのコミット、Supervisorレビュー、独立検証、リモートmainの照合、後続実タスクの自動開始をそれぞれ記録する。初期は既存のWorker、Supervisor、永続状態とworktreeを再利用する。
+
+## Debianへの独立導入
+
+ファイルの配置は `/var/lib/agentkeeper-wbs` と `/etc/agentkeeper-wbs`。既存プロファイルとUID、状態、ソケットを分ける。新規準備ではユニットを作成し、起動とenableは受入に合わせて実施する。
+
+管理者が信頼するAgentKeeperのチェックアウトでビルドする。
+
+~~~sh
+mkdir -p bin-wbs
+for name in agentkeeper agent-endpoint hardware-agent opencode-bridge; do
+	go build -trimpath -o "bin-wbs/$name" "./cmd/$name" || exit
+done
+go build -trimpath -ldflags=-X=main.socketRoot=/run/agentkeeper-wbs-agents -o bin-wbs/agent-proxy ./cmd/agent-proxy
+sudo sh deploy/prepare-native.sh --wbs "$PWD/bin-wbs" "$(readlink -f "$(command -v codex)")"
+~~~
+
+1. Controller専用のGitHub認証を設定し、`ak-wbs-controller` で `/var/lib/agentkeeper-wbs/project/repo` にWBSをcloneする。 `git -C /var/lib/agentkeeper-wbs/project/repo config core.sharedRepository group` を同じUIDで設定し、`rev-parse --show-object-format` が `sha256` を返すことを確認する。
+2. `/etc/agentkeeper-wbs/controller.json` と `agents.env` のモデルを一致させる。 `/var/lib/agentkeeper-wbs/install/tools/codex login --device-auth` を `sudo -H -u ak-wbs-worker` と `sudo -H -u ak-wbs-supervisor` からそれぞれ実行し、各HOMEで `codex login status` を確認する。
+3. 対象タスクの合格条件を確認する固定コマンドを `/var/lib/agentkeeper-wbs/install/trusted/commit-verifier/check-commit` にroot所有0755で配置する。隔離検証はネットワークを使用できない。WBSの全回帰を採用する場合はGo 1.26と.NET SDK 10、依存キャッシュ、実行時の一時領域とタイムアウトを受け入れ環境で確認する。
+4. 下記を実行後、両endpointがsandboxの起動時検査に通ったことをログから確認する。手動投入はController停止中に行う。Workerの検証済みコミットからmainへの統合は現段階では別操作（M9）。
+
+~~~sh
+sudo sh deploy/preflight-native.sh --wbs
+sudo systemctl start agentkeeper-wbs-verify.socket agentkeeper-wbs-worker.service agentkeeper-wbs-supervisor.service
+sudo journalctl -u agentkeeper-wbs-worker -u agentkeeper-wbs-supervisor -n 40 --no-pager
+sudo -H -u ak-wbs-controller /var/lib/agentkeeper-wbs/install/bin/agentkeeper -mode enqueue -config /etc/agentkeeper-wbs/controller.json -task-file /absolute/path/to/controller-readable-task.json
+sudo systemctl start agentkeeper-wbs-controller.service
+~~~
+
+受入確認後は `sudo systemctl enable agentkeeper-wbs-controller.service` で起動時に自動開始する。Controllerが他のユニットを起動する。ログは `journalctl -u 'agentkeeper-wbs-*'` を使う。ディスクは `df -h /var/lib/agentkeeper-wbs`、プロセスの現在値は `systemctl show agentkeeper-wbs-controller -p MemoryCurrent -p CPUUsageNSec -p TasksCurrent` で確認する。
+
+停止は `sudo systemctl stop agentkeeper-wbs-controller.service`。完全停止時はその後にWorker・Supervisor・検証ソケットも停止する。停止中の詳細は上記Controller CLIで `-mode status` を使う。再開は `sudo systemctl start agentkeeper-wbs-controller.service`。更新前に設定、状態、Git共有領域、worktree、専用HOMEを権限付きで保存する。全WBSサービスを停止してから新バイナリを配置し、同じpreflightを通す。失敗時は停止して旧バイナリへ戻し、状態互換性を確認する。新規構築はこの手順で独立配置し、既存状態を復元する場合はstop中にUID、ACL、Gitパスを照合する。
+
+## Claudeの受け渡し
+
+個人契約の公式Claude Codeを対話実行する。Claudeには該当個票、起点SHA、変更可能なファイル、依頼対象画面、現状画像、完了条件を渡す。成果物は個票にローカルコミットと画像の保存先、確認済み環境を記録し、Codexが差分と検証を確認して統合する。画像・ログに秘密情報を含めない。対話の依頼と成果物を扱い、AgentKeeperがClaudeの認証を仲介する構成は保留する。 [Anthropicの認証・製品組み込み条件](https://code.claude.com/docs/en/legal-and-compliance)。
