@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
 
@@ -129,6 +130,7 @@ func readTask(path string)(taskSpec,error) {
 func serve(ctx context.Context,cfg config.Config,store *state.Store,o options)error {
 	if o.workspace == "" || !filepath.IsAbs(o.verifyCommand) { return fmt.Errorf("run requires workspace and an absolute trusted verify-command") }
 	if o.verifyCommit && cfg.WorktreeRoot == "" { return fmt.Errorf("verify-commit requires a worktree root") }
+	if cfg.KeyCore != nil && !o.verifyCommit { return fmt.Errorf("KeyCore intake requires verify-commit") }
 	dir,err := filepath.Abs(o.workspace)
 	if err != nil { return err }
 	dir,err = filepath.EvalSymlinks(dir)
@@ -144,7 +146,15 @@ func serve(ctx context.Context,cfg config.Config,store *state.Store,o options)er
 		if pathWithin(dir,root) || pathWithin(root,dir) { return fmt.Errorf("repository and worktree root must be disjoint") }
 		roots = append(roots,root)
 		manager := worktree.Manager{Repository:dir,Root:root,Base:cfg.BaseRef}
-		workspace = func(t state.Task)(string,error){ return manager.Ensure(workCtx,t.ID) }
+		workspace = func(t state.Task)(string,error){
+			taskManager := manager
+			if cfg.KeyCore!=nil && strings.HasPrefix(t.ID,"keycore-") && t.Workspace=="" {
+				var err error
+				taskManager,err=keyCoreWorktreeBase(workCtx,store,t,taskManager)
+				if err!=nil{return "",err}
+			}
+			return taskManager.Ensure(workCtx,t.ID)
+		}
 	}
 	stateDir,err := filepath.Abs(cfg.StateDir)
 	if err != nil { return err }
@@ -160,6 +170,9 @@ func serve(ctx context.Context,cfg config.Config,store *state.Store,o options)er
 			if pathWithin(root,path) { return fmt.Errorf("trusted command must be outside workspaces") }
 		}
 	}
+	if cfg.KeyCore != nil {
+		if err := validateKeyCorePaths(*cfg.KeyCore, roots); err != nil { return err }
+	}
 	var source *githubtasks.Source
 	worker,workerHome,err := makeAdapter(cfg,cfg.WorkerAgent,o.codexHome,dir,store,workspace,roots[1:]...)
 	if err != nil { return err }
@@ -172,6 +185,8 @@ func serve(ctx context.Context,cfg config.Config,store *state.Store,o options)er
 	}); err != nil { return err }
 	worker.RequireWorkspaceHandoff = cfg.WorktreeRoot != ""
 	supervisor.RequireWorkspaceHandoff = cfg.WorktreeRoot != ""
+	worker.IndependentFullSuite = cfg.KeyCore != nil
+	supervisor.IndependentFullSuite = cfg.KeyCore != nil
 	verification := checks.Commands{Workspace:workspace,VerifyCommand:o.verifyCommand,ReconcileCommand:o.reconcileCommand,ProgressCommand:o.progressCommand}
 	e := engine.Engine{Store:store,Worker:worker,Supervisor:supervisor,Checks:publicationChecks{Commands:verification,store:store,verifyLocalCommit:o.verifyCommit},MaxAttempts:cfg.MaxAttempts}
 	controller:=&control.Controller{Store:store}
@@ -184,8 +199,12 @@ func serve(ctx context.Context,cfg config.Config,store *state.Store,o options)er
 	stopMonitoring:=startMonitoring(ctx,cfg,controller,watch,roots)
 	defer stopMonitoring()
 	var eligible map[string]bool
+	var keyCoreEligible map[string]bool
 	var nextPoll,nextPublish time.Time
-	e.Eligible=func(t state.Task)bool{return t.SourceIssue==0 || eligible[t.ID]}
+	e.Eligible=func(t state.Task)bool{
+		if cfg.KeyCore!=nil && strings.HasPrefix(t.ID,"keycore-"){return keyCoreEligible[t.ID]}
+		return t.SourceIssue==0 || eligible[t.ID]
+	}
 	for {
 		worked,err:=func()(bool,error){
 			cycleCtx,finish:=controller.Begin(ctx)
@@ -198,6 +217,13 @@ func serve(ctx context.Context,cfg config.Config,store *state.Store,o options)er
 			if err==nil{eligible,err=source.Sync(pollCtx,store,time.Now())}
 			cancel()
 			if err!=nil{source=nil;eligible=nil;log.Print("GitHub sync unavailable; will retry")}
+			nextPoll=time.Now().Add(time.Duration(cfg.PollSeconds)*time.Second)
+		}
+		if cfg.KeyCore!=nil && !time.Now().Before(nextPoll){
+			pollCtx,cancel:=context.WithTimeout(cycleCtx,30*time.Second)
+			keyCoreEligible,err=syncKeyCore(pollCtx,cfg,store,dir)
+			if err!=nil{keyCoreEligible=nil;log.Print("KeyCore intake unavailable; will retry")}
+			cancel()
 			nextPoll=time.Now().Add(time.Duration(cfg.PollSeconds)*time.Second)
 		}
 		if source!=nil && !time.Now().Before(nextPublish){

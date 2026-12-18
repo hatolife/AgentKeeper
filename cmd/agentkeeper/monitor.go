@@ -43,6 +43,16 @@ func startMonitoring(ctx context.Context,cfg config.Config,c *control.Controller
 		}
 	})
 	if cfg.Discord!=nil{start(func(){discordLoop(ctx,*cfg.Discord,c,roots,notices)})}
+	if cfg.Discord!=nil && cfg.Discord.SlashApplicationID!="" {
+		start(func() {
+			token,err:=privateSecret(cfg.Discord.TokenFile,roots)
+			if err!=nil{log.Print("Discord gateway token unavailable");return}
+			bot,err:=discord.New(*cfg.Discord,token)
+			if err!=nil{log.Print("Discord gateway setup failed");return}
+			bot.RunGateway(ctx,c)
+			if ctx.Err()==nil{log.Print("Discord gateway stopped")}
+		})
+	}
 	if cfg.HeartbeatURLFile!=""{start(func(){heartbeatLoop(ctx,cfg.HeartbeatURLFile,roots)})}
 	return func(){cancel();wg.Wait()}
 }

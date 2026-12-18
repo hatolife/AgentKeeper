@@ -24,8 +24,14 @@ type Config struct {
 	WorktreeRoot string `json:"worktree_root,omitempty"`
 	BaseRef string `json:"base_ref,omitempty"`
 	GitHub *githubtasks.Settings `json:"github,omitempty"`
+	KeyCore *KeyCoreSettings `json:"keycore,omitempty"`
 	Discord *discord.Settings `json:"discord,omitempty"`
 	HeartbeatURLFile string `json:"heartbeat_url_file,omitempty"`
+}
+
+type KeyCoreSettings struct {
+	Planner string `json:"planner"`
+	PlanFile string `json:"plan_file"`
 }
 
 // Defaultは軽量な常駐動作の初期値を返す。
@@ -61,6 +67,9 @@ func (c Config) Validate() error {
 	if c.GitHub != nil {
 		if err := c.GitHub.Validate(); err != nil { return err }
 		if c.WorktreeRoot == "" || !filepath.IsAbs(c.GitHub.TokenFile) { return fmt.Errorf("GitHub requires worktree_root and absolute token_file") }
+	}
+	if c.KeyCore != nil && (c.GitHub != nil || c.WorktreeRoot == "" || !filepath.IsAbs(c.KeyCore.Planner) || !filepath.IsAbs(c.KeyCore.PlanFile)) {
+		return fmt.Errorf("KeyCore requires worktree_root, absolute planner and plan_file, and no GitHub issue source")
 	}
 	if c.Discord != nil { if err:=c.Discord.Validate();err!=nil{return err} }
 	if c.HeartbeatURLFile!="" && !filepath.IsAbs(c.HeartbeatURLFile){return fmt.Errorf("heartbeat_url_file must be absolute")}
