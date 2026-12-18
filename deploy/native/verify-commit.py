@@ -10,6 +10,8 @@ import sys
 import tempfile
 
 MAX_BUNDLE = 64 * 1024 * 1024
+OBJECT_FORMATS = {40: 'sha1', 64: 'sha256'}
+COMMIT_ID = rb'(?:[0-9a-f]{40}|[0-9a-f]{64})'
 GIT_ENV = {
 	'PATH': '/usr/bin:/bin',
 	'LC_ALL': 'C',
@@ -29,7 +31,7 @@ def git(directory, *args):
 
 
 def revision(value):
-	if not re.fullmatch(r'[0-9a-f]{40}', value):
+	if not re.fullmatch(COMMIT_ID, value.encode('utf-8')):
 		raise ValueError('expected a commit SHA')
 	return value
 
@@ -57,8 +59,8 @@ def server(check):
 	if not pathlib.Path(check).is_absolute():
 		raise ValueError('expected absolute trusted check path')
 	source = sys.stdin.buffer
-	header = source.readline(64)
-	if not re.fullmatch(rb'[0-9a-f]{40} [1-9][0-9]{0,7}\n', header):
+	header = source.readline(max(OBJECT_FORMATS) + 10)
+	if not re.fullmatch(COMMIT_ID + rb' [1-9][0-9]{0,7}\n', header):
 		raise ValueError('invalid verification header')
 	sha, length = header.decode('ascii').split()
 	remaining = int(length)
@@ -78,7 +80,7 @@ def server(check):
 			raise ValueError('unexpected trailing input')
 		repo = root / 'checkout'
 		repo.mkdir()
-		git(repo, 'init', '--quiet')
+		git(repo, 'init', '--quiet', f'--object-format={OBJECT_FORMATS[len(sha)]}')
 		git(repo, 'fetch', '--quiet', '--no-tags', '--', str(bundle),
 		    'HEAD:refs/heads/verify')
 		if git(repo, 'rev-parse', 'refs/heads/verify^{commit}').strip() != sha.encode('ascii'):
