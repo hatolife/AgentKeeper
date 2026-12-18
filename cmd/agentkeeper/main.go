@@ -58,7 +58,7 @@ func init() {
 func main() {
 	var o options
 	flag.StringVar(&o.configPath,"config","configs/example.json","設定ファイル")
-	flag.StringVar(&o.mode,"mode","validate","validate, enqueue, status, run, github-sync, pause, resume, retry, handoff")
+	flag.StringVar(&o.mode,"mode","validate","validate, enqueue, status, run, github-sync, pause, resume, retry, handoff, wbs-candidates")
 	flag.StringVar(&o.taskFile,"task-file","","新規タスクJSON")
 	flag.StringVar(&o.taskID,"task-id","","保留中のタスクID")
 	flag.StringVar(&o.instruction,"instruction","","保留解除または引き継ぎの指示")
@@ -78,6 +78,7 @@ func main() {
 
 // runは設定検証と明示された操作を実行する。
 func run(ctx context.Context,o options) error {
+	if o.mode == "wbs-candidates" { return inspectWBS(ctx,o.workspace,os.Stdout) }
 	cfg,err := config.Load(o.configPath)
 	if err != nil { return err }
 	if o.mode == "validate" {

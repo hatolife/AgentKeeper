@@ -57,3 +57,7 @@ sudo systemctl start agentkeeper-wbs-controller.service
 ## Claudeの受け渡し
 
 個人契約の公式Claude Codeを対話実行する。Claudeには該当個票、起点SHA、変更可能なファイル、依頼対象画面、現状画像、完了条件を渡す。成果物は個票にローカルコミットと画像の保存先、確認済み環境を記録し、Codexが差分と検証を確認して統合する。画像・ログに秘密情報を含めない。対話の依頼と成果物を扱い、AgentKeeperがClaudeの認証を仲介する構成は保留する。 [Anthropicの認証・製品組み込み条件](https://code.claude.com/docs/en/legal-and-compliance)。
+
+## Markdown候補の照合（#26）
+
+`agentkeeper -mode wbs-candidates -workspace /path/to/WorldBreathStudio` はHEADの完全なコミットIDを固定し、`plan/README.md` の「並行可能な作業」と、そこから参照される版別個票の担当・状態をJSONで返す。作業中などで個票の状態が合わない場合は「確認待ち」を返す。Unity等の実行条件、依存関係、作業枠、他ブランチの変更は割り当て前に別途確認する。照合では状態やGitを更新しない。
