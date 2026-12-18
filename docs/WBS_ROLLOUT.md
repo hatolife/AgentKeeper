@@ -69,3 +69,5 @@ sudo systemctl start agentkeeper-wbs-controller.service
 - WBS-127を WBS main の `b87d012` へ反映。実Codexによる静的調査と別セッションのレビューを行い、SHA-256 bundleをネットワーク分離した別checkoutに展開して相対リンクと個票を照合した。Unity・VRChatは未実施。Unity実機はWBS-172。
 - 同一ユーザーの一時systemdサービス `agentkeeper-wbs-staging` で、実Codex Worker、読み取り専用Supervisor、bubblewrap内の相対リンク検査を通した。担当・受け渡しのタスクが17:15:12 JSTにcompletedとなり、WBS-172の試験準備は17:15:13 JSTに同じControllerから自動開始。担当・受け渡しの差分は最新mainで確認し、手動で `00449da` へ反映。自動開始はキューの完了判定直後に起き、main反映はその後。ユーザーサービスは試験で20分の上限を設定した。
 - WBS本番用の専用UID、systemdユニット、専用認証の実配置は管理者作業待ち。mainの自動統合と起動後の長期運用は受入前。進行は #25 と #26〜#32 に記録する。
+- WBS-172の試験準備は17:17:18 JSTにWorker、Supervisor、隔離検査を通過。実機の前提と観測手順を WBS main の `059be52` に反映し、同じSHA-256 bundleの別checkoutで検証に合格。Unity実行は保留。候補一覧のWBS-144、WBS-172はともにWindowsとUnityが必要。
+- 同じユーザーsystemdの試験サービスを再起動し、ControllerのPIDが切り替わり、2件のcompletedと失敗0件が持続することを確認。起動中の `-mode status` で状態を取得した。OS再起動と別UIDの本番復旧は未試験。
