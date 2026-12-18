@@ -56,7 +56,12 @@ func (s *Store) Update(fn func(*State) error) error {
 
 func (s *Store) read() (State, error) {
 	if s.lock == nil { return State{}, fmt.Errorf("store closed") }
-	data, err := os.ReadFile(filepath.Join(s.dir, "state.json"))
+	return ReadSnapshot(s.dir)
+}
+
+// ReadSnapshotは原子的に置換された状態を、書き込みロックを取らずに読む。
+func ReadSnapshot(dir string) (State, error) {
+	data, err := os.ReadFile(filepath.Join(dir, "state.json"))
 	if os.IsNotExist(err) { return New(), nil }
 	if err != nil { return State{}, err }
 	var st State

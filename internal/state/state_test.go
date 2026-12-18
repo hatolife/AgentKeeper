@@ -51,3 +51,25 @@ func TestFailedUpdate(t *testing.T) {
 	st, err := s.Snapshot()
 	if err != nil || st.Paused { t.Fatalf("partial update persisted: %+v %v", st, err) }
 }
+
+func TestReadSnapshotWhileControllerOwnsLock(t *testing.T) {
+	dir := t.TempDir()
+	store, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	if err := store.Update(func(st *State) error {
+		st.Paused = true
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Open(dir); err == nil {
+		t.Fatal("second writer acquired the controller lock")
+	}
+	got, err := ReadSnapshot(dir)
+	if err != nil || !got.Paused {
+		t.Fatalf("read live snapshot: paused %v, error %v", got.Paused, err)
+	}
+}

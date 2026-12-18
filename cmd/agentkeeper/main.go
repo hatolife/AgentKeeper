@@ -85,6 +85,15 @@ func run(ctx context.Context,o options) error {
 		log.Printf("configuration validated: state_dir=%q poll=%ds stall=%ds",cfg.StateDir,cfg.PollSeconds,cfg.StallSeconds)
 		return nil
 	}
+	if o.mode == "status" {
+		st, err := state.ReadSnapshot(cfg.StateDir)
+		if err != nil {
+			return err
+		}
+		e := json.NewEncoder(os.Stdout)
+		e.SetIndent("", "\t")
+		return e.Encode(st)
+	}
 	store,err := state.Open(cfg.StateDir)
 	if err != nil { return err }
 	defer store.Close()
@@ -93,12 +102,6 @@ func run(ctx context.Context,o options) error {
 		spec,err := readTask(o.taskFile)
 		if err != nil { return err }
 		return store.Update(func(s *state.State)error { return s.Add(state.Task{ID:spec.ID,Title:spec.Title,Objective:spec.Objective,Instruction:spec.Objective,Acceptance:spec.Acceptance,Priority:spec.Priority,Dependencies:spec.Dependencies},time.Now()) })
-	case "status":
-		st,err := store.Snapshot()
-		if err != nil { return err }
-		e := json.NewEncoder(os.Stdout)
-		e.SetIndent("","\t")
-		return e.Encode(st)
 	case "pause","resume":
 		return store.Update(func(s *state.State)error { s.Paused = o.mode == "pause"; return nil })
 	case "retry":

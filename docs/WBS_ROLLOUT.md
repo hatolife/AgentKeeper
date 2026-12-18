@@ -52,7 +52,7 @@ sudo systemctl start agentkeeper-wbs-controller.service
 
 受入確認後は `sudo systemctl enable agentkeeper-wbs-controller.service` で起動時に自動開始する。Controllerが他のユニットを起動する。ログは `journalctl -u 'agentkeeper-wbs-*'` を使う。ディスクは `df -h /var/lib/agentkeeper-wbs`、プロセスの現在値は `systemctl show agentkeeper-wbs-controller -p MemoryCurrent -p CPUUsageNSec -p TasksCurrent` で確認する。
 
-停止は `sudo systemctl stop agentkeeper-wbs-controller.service`。完全停止時はその後にWorker・Supervisor・検証ソケットも停止する。停止中の詳細は上記Controller CLIで `-mode status` を使う。再開は `sudo systemctl start agentkeeper-wbs-controller.service`。更新前に設定、状態、Git共有領域、worktree、専用HOMEを権限付きで保存する。全WBSサービスを停止してから新バイナリを配置し、同じpreflightを通す。失敗時は停止して旧バイナリへ戻し、状態互換性を確認する。新規構築はこの手順で独立配置し、既存状態を復元する場合はstop中にUID、ACL、Gitパスを照合する。
+停止は `sudo systemctl stop agentkeeper-wbs-controller.service`。完全停止時はその後にWorker・Supervisor・検証ソケットも停止する。詳細は稼働中も上記Controller CLIの `-mode status` で読める。状態の出力には内部情報が含まれるため、専用UIDで確認する。再開は `sudo systemctl start agentkeeper-wbs-controller.service`。更新前に設定、状態、Git共有領域、worktree、専用HOMEを権限付きで保存する。全WBSサービスを停止してから新バイナリを配置し、同じpreflightを通す。失敗時は停止して旧バイナリへ戻し、状態互換性を確認する。新規構築はこの手順で独立配置し、既存状態を復元する場合はstop中にUID、ACL、Gitパスを照合する。
 
 ## Claudeの受け渡し
 
