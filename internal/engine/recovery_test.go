@@ -142,3 +142,21 @@ func TestCancellationBeforeVerification(t *testing.T){
 	if !worked||err!=nil||calls!=0{t.Fatalf("verification after stop: %v %v %d",worked,err,calls)}
 	taskStatus(t,e,"a",state.Review)
 }
+
+func TestDecisionRecovery(t *testing.T){
+	dir:=t.TempDir()
+	s,err:=state.Open(dir)
+	if err!=nil{t.Fatal(err)}
+	now:=time.Now()
+	if err=s.Update(func(st *state.State)error{
+		if err:=st.Add(state.Task{ID:"x",Title:"x",Acceptance:"ok"},now);err!=nil{return err}
+		_,err:=st.Claim(now)
+		return err
+	});err!=nil{t.Fatal(err)}
+	if err=s.Update(func(st *state.State)error{st.Recover(now);st.Recover(now);return nil});err!=nil{t.Fatal(err)}
+	if err=s.Close();err!=nil{t.Fatal(err)}
+	st,err:=state.ReadSnapshot(dir)
+	if err!=nil||len(st.History)!=1{t.Fatal(err,st.History)}
+	v:=st.History[0]
+	if v.Input==""||v.Operation==""||v.Operation!=st.Tasks["x"].UncertainOperation||v.To!=state.Reconcile||v.Reason==""{t.Fatal(v)}
+}

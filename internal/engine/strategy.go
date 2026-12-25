@@ -41,6 +41,7 @@ func (e *Engine) probe(ctx context.Context, task state.Task) error {
 		}
 	}
 	return e.resolve(task, func(t *state.Task) error {
+		t.Decision = "probe"
 		if changed && ctx.Err() == nil {
 			t.Status = state.Review
 			t.WaitFor = ""

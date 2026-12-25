@@ -114,6 +114,7 @@ func (e *Engine) run(ctx context.Context, task state.Task) error {
 	if checks, ok := e.Checks.(ProgressChecks); ok { fingerprint, err = checks.Progress(ctx, task) }
 	return e.resolve(task, func(t *state.Task) error {
 		if r.SessionID != "" { t.WorkerSession = r.SessionID }
+		t.Decision = string(r.Outcome)
 		t.LastReport = r.Report
 		t.LastError = ""
 		t.Failures = 0
@@ -176,6 +177,7 @@ func (e *Engine) review(ctx context.Context, task state.Task) error {
 	}
 	return e.resolve(task, func(t *state.Task) error {
 		if d.SessionID != "" { t.SupervisorSession = d.SessionID }
+		t.Decision = string(d.Action)
 		t.ReviewReason = d.Reason
 		t.WaitFor = ""
 		t.LastError = ""
@@ -218,6 +220,7 @@ func (e *Engine) review(ctx context.Context, task state.Task) error {
 // failedは結果不明のWorker操作を直接再試行せず、照合に回す。
 func (e *Engine) failed(task state.Task, cause error, worker bool) error {
 	return e.resolve(task, func(t *state.Task) error {
+		t.Decision = "failed"
 		t.LastError = cause.Error()
 		if errors.Is(cause, ErrHandoffRequired) {
 			t.Status = state.WaitHuman

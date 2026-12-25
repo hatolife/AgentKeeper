@@ -29,6 +29,8 @@ var ErrPaused = errors.New("controller paused")
 var ErrStaleOperation = errors.New("stale operation")
 
 type Task struct {
+	InputVersion string `json:"input_version,omitempty"`
+	Decision string `json:"decision,omitempty"`
 	WaitFor string `json:"wait_for,omitempty"`
 	Finding *Finding `json:"finding,omitempty"`
 	Trends map[string]Trend `json:"trends,omitempty"`
@@ -71,6 +73,7 @@ type Task struct {
 }
 
 type State struct {
+	History []Event `json:"history,omitempty"`
 	Version int `json:"version"`
 	Paused bool `json:"paused"`
 	DiscordScope string `json:"discord_scope,omitempty"`
@@ -166,6 +169,8 @@ func (s *State) ClaimWhere(now time.Time, allowed func(Task)bool) (Task,error) {
 		task.QueueOrder = s.nextOrder()
 		task.QueueSteps = 0
 	}
+	task.InputVersion = s.input(task)
+	task.Decision = ""
 	task.OperationID = hex.EncodeToString(op[:])
 	if task.Status == Review || task.Status == Reconcile || task.Status == Blocked { task.Status = Reviewing } else { task.Status = Running }
 	task.UpdatedAt = now
@@ -185,6 +190,7 @@ func (s *State) Resolve(id, operation string, now time.Time, apply func(*Task) e
 	previous := s.Tasks[id]
 	s.Tasks[id] = task
 	if err := s.Validate(); err != nil { s.Tasks[id] = previous; return err }
+	s.record(previous,task,now)
 	return nil
 }
 
@@ -197,6 +203,8 @@ func (s *State) Recover(now time.Time) {
 		task.Status = Reconcile
 		task.ReviewReason = "interrupted operation; reconcile side effects before retrying"
 		task.UpdatedAt = now
+		task.Decision = "interrupted"
+		s.record(s.Tasks[id],task,now)
 		s.Tasks[id] = task
 	}
 }
