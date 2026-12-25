@@ -58,8 +58,8 @@ func init() {
 func main() {
 	var o options
 	flag.StringVar(&o.configPath,"config","configs/example.json","設定ファイル")
-	flag.StringVar(&o.mode,"mode","validate","validate, enqueue, status, run, github-sync, pause, resume, retry, handoff, wbs-candidates")
-	flag.StringVar(&o.taskFile,"task-file","","新規タスクJSON")
+	flag.StringVar(&o.mode,"mode","validate","validate, enqueue, status, metrics, run, github-sync, pause, resume, retry, handoff, wbs-candidates")
+	flag.StringVar(&o.taskFile,"task-file","","新規タスクまたはmetricsの正解表JSON")
 	flag.StringVar(&o.taskID,"task-id","","保留中のタスクID")
 	flag.StringVar(&o.instruction,"instruction","","保留解除または引き継ぎの指示")
 	flag.StringVar(&o.role,"role","","handoff対象のworkerまたはsupervisor")
@@ -85,11 +85,12 @@ func run(ctx context.Context,o options) error {
 		log.Printf("configuration validated: state_dir=%q poll=%ds stall=%ds",cfg.StateDir,cfg.PollSeconds,cfg.StallSeconds)
 		return nil
 	}
-	if o.mode == "status" {
+	if o.mode == "status" || o.mode == "metrics" {
 		st, err := state.ReadSnapshot(cfg.StateDir)
 		if err != nil {
 			return err
 		}
+		if o.mode == "metrics" { return reportMetrics(st,o.taskFile) }
 		e := json.NewEncoder(os.Stdout)
 		e.SetIndent("", "\t")
 		return e.Encode(st)

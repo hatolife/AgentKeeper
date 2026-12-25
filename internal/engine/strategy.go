@@ -26,8 +26,12 @@ func (e *Engine) nextPlan(t *state.Task) {
 // probeは条件が変わるまでモデルを呼ばず、信頼済みの計測だけを行う。
 func (e *Engine) probe(ctx context.Context, task state.Task) error {
 	changed := false
+	var observed string
 	if p, ok := e.Checks.(ProgressChecks); ok {
 		fp, err := p.Progress(ctx, task)
+		if err == nil {
+			observed = fp
+		}
 		changed = err == nil && fp != "" && (task.MeasurementFailures > 0 || fp != task.ProgressFingerprint)
 	}
 	if !changed && (task.VerificationFailures > 0 || task.VerificationUnavailable > 0) && ctx.Err() == nil {
@@ -43,6 +47,9 @@ func (e *Engine) probe(ctx context.Context, task state.Task) error {
 	return e.resolve(task, func(t *state.Task) error {
 		t.Decision = "probe"
 		if changed && ctx.Err() == nil {
+			if observed != "" {
+				t.ProgressFingerprint = observed
+			}
 			t.Status = state.Review
 			t.WaitFor = ""
 			t.ReviewReason = "条件が変化しました。別方式、独立調査、分割を順に評価してください。"

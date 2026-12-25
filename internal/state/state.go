@@ -29,6 +29,9 @@ var ErrPaused = errors.New("controller paused")
 var ErrStaleOperation = errors.New("stale operation")
 
 type Task struct {
+	StartedAt time.Time `json:"started_at,omitempty"`
+	Attempts int `json:"attempts,omitempty"`
+	Elapsed time.Duration `json:"elapsed_ns,omitempty"`
 	ReviewCommit string `json:"review_commit,omitempty"`
 	InputVersion string `json:"input_version,omitempty"`
 	Decision string `json:"decision,omitempty"`
@@ -173,6 +176,8 @@ func (s *State) ClaimWhere(now time.Time, allowed func(Task)bool) (Task,error) {
 	task.InputVersion = s.input(task)
 	task.ReviewCommit = ""
 	task.Decision = ""
+	if task.WaitFor != "change" || task.UncertainOperation != "" { task.Attempts++ }
+	task.StartedAt = now
 	task.OperationID = hex.EncodeToString(op[:])
 	if task.Status == Review || task.Status == Reconcile || task.Status == Blocked { task.Status = Reviewing } else { task.Status = Running }
 	task.UpdatedAt = now
@@ -195,6 +200,8 @@ func (s *State) Resolve(id, operation string, now time.Time, apply func(*Task) e
 		task.SupervisorSession = ""
 		task.ReviewReason = "レビュー中に入力版が更新されました。"
 	}
+	if !task.StartedAt.IsZero() && now.After(task.StartedAt) { task.Elapsed += now.Sub(task.StartedAt) }
+	task.StartedAt = time.Time{}
 	task.OperationID = ""
 	task.UpdatedAt = now
 	previous := s.Tasks[id]
@@ -213,6 +220,7 @@ func (s *State) Recover(now time.Time) {
 		task.Status = Reconcile
 		task.ReviewReason = "interrupted operation; reconcile side effects before retrying"
 		task.UpdatedAt = now
+		task.StartedAt = time.Time{}
 		task.Decision = "interrupted"
 		s.record(s.Tasks[id],task,now)
 		s.Tasks[id] = task
