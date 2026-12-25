@@ -177,11 +177,13 @@ func (e *Engine) review(ctx context.Context, task state.Task) error {
 				if t.Replans >= e.attempts() { t.Status = state.Blocked; t.RetryAt = e.now().Add(10*time.Minute); t.Replans = 0; t.SupervisorSession = "" }
 			}
 		case Accept:
-			if verified { t.Status = state.Completed; t.NoProgress = 0; return nil }
+			if verified { t.VerificationFailures = 0; t.Status = state.Completed; t.NoProgress = 0; return nil }
+			// 差分が変わっても独立検証の連続失敗を保持する。
+			t.VerificationFailures++
 			t.NoProgress++
 			t.Status = state.Queued
 			t.Instruction = "完了条件の検証に失敗しました。原因を調査してください: " + checkDetail
-			if t.NoProgress >= e.attempts() { t.Status = state.Blocked; t.ReviewReason = "verification repeatedly failed: " + checkDetail; t.RetryAt = e.now().Add(10*time.Minute); t.SupervisorSession = "" }
+			if t.VerificationFailures >= e.attempts() || t.NoProgress >= e.attempts() { t.Status = state.Blocked; t.ReviewReason = "verification repeatedly failed: " + checkDetail; t.RetryAt = e.now().Add(10*time.Minute); t.SupervisorSession = "" }
 		case Defer:
 			t.Status = state.Blocked
 			t.RetryAt = e.now().Add(10*time.Minute)

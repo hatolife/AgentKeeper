@@ -55,6 +55,9 @@ type Task struct {
 	LastError string `json:"last_error,omitempty"`
 	ReviewReason string `json:"review_reason,omitempty"`
 	Failures int `json:"failures"`
+	VerificationFailures int `json:"verification_failures,omitempty"`
+	QueueOrder uint64 `json:"queue_order,omitempty"`
+	QueueSteps int `json:"queue_steps,omitempty"`
 	NoProgress int `json:"no_progress"`
 	Replans int `json:"replans"`
 	ProgressFingerprint string `json:"progress_fingerprint,omitempty"`
@@ -98,6 +101,15 @@ func (s State) Validate() error {
 	return nil
 }
 
+// nextOrderは新規タスクと実行枠を使い切ったタスクを待ち行列の末尾に置く。
+func (s *State) nextOrder() uint64 {
+	var last uint64
+	for _, other := range s.Tasks {
+		if other.QueueOrder > last { last = other.QueueOrder }
+	}
+	return last + 1
+}
+
 // Addは未登録のタスクを追加し、既存タスクを上書きしない。
 func (s *State) Add(task Task, now time.Time) error {
 	if _, exists := s.Tasks[task.ID]; exists { return fmt.Errorf("task already exists: %s", task.ID) }
@@ -105,6 +117,7 @@ func (s *State) Add(task Task, now time.Time) error {
 	if task.Objective == "" { task.Objective = task.Instruction }
 	if task.Instruction == "" { task.Instruction = task.Objective }
 	task.Status = Queued
+	task.QueueOrder = s.nextOrder()
 	task.UpdatedAt = now
 	s.Tasks[task.ID] = task
 	if err := s.Validate(); err != nil { delete(s.Tasks, task.ID); return err }
@@ -136,11 +149,18 @@ func (s *State) ClaimWhere(now time.Time, allowed func(Task)bool) (Task,error) {
 	sort.Slice(ids, func(i, j int) bool {
 		a, b := s.Tasks[ids[i]], s.Tasks[ids[j]]
 		if a.Priority != b.Priority { return a.Priority > b.Priority }
+		if a.QueueOrder != b.QueueOrder { return a.QueueOrder < b.QueueOrder }
 		return a.ID < b.ID
 	})
 	task := s.Tasks[ids[0]]
 	var op [16]byte
 	if _, err := rand.Read(op[:]); err != nil { return Task{}, err }
+	// Workerの継続とレビューを合わせて最大3回で同順位の末尾に回す。
+	task.QueueSteps++
+	if task.QueueSteps >= 3 {
+		task.QueueOrder = s.nextOrder()
+		task.QueueSteps = 0
+	}
 	task.OperationID = hex.EncodeToString(op[:])
 	if task.Status == Review || task.Status == Reconcile || task.Status == Blocked { task.Status = Reviewing } else { task.Status = Running }
 	task.UpdatedAt = now
