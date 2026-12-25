@@ -18,6 +18,14 @@ type publicationChecks struct{
 	verifyLocalCommit bool
 }
 
+// ReviewRevisionはSupervisorに提示する版をレビュー前に固定する。
+func(c publicationChecks) ReviewRevision(ctx context.Context,t state.Task)(string,error){
+	if t.SourceIssue==0 && !c.verifyLocalCommit{return "",nil}
+	dir,err:=c.Workspace(t)
+	if err!=nil{return "",err}
+	return githubtasks.CleanRevision(ctx,dir,t.ID)
+}
+
 // Verifyはコミット検証の合格結果と変更不能なコミットIDを対応付ける。
 func(c publicationChecks) Verify(ctx context.Context,t state.Task)(bool,string,error){
 	if t.SourceIssue==0 && !c.verifyLocalCommit{return c.Commands.Verify(ctx,t)}
@@ -31,10 +39,12 @@ func(c publicationChecks) Verify(ctx context.Context,t state.Task)(bool,string,e
 	}
 	before,err:=githubtasks.CleanRevision(ctx,dir,t.ID)
 	if err!=nil{return false,"commit task changes before verification",nil}
+	if t.ReviewCommit!="" && t.ReviewCommit!=before{return false,"reviewed commit changed",nil}
 	ok,detail,err:=c.Commands.VerifyRevision(ctx,t,before)
 	if err!=nil || !ok{return ok,detail,err}
 	after,err:=githubtasks.CleanRevision(ctx,dir,t.ID)
 	if err!=nil || before!=after{return false,"worktree changed during verification",nil}
+	if t.WaitFor=="change"{return true,detail,nil}
 	err=c.store.Update(func(st *state.State)error{
 		current,ok:=st.Tasks[t.ID]
 		if !ok || current.OperationID!=t.OperationID || current.Status!=state.Reviewing{return state.ErrStaleOperation}

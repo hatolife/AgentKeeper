@@ -146,7 +146,7 @@ func (s *Source) Sync(ctx context.Context,store *state.Store,now time.Time) (map
 		for _, task:=range tasks {
 			old,ok:=st.Tasks[task.ID]
 			if !ok { if err:=st.Add(task,now);err!=nil{return err}; eligible[task.ID]=true; changed=true; continue }
-			if old.SourceRepository==task.SourceRepository && old.SourceIssue==task.SourceIssue && old.SourceRevision==task.SourceRevision { eligible[task.ID]=true }
+			if old.SourceRepository==task.SourceRepository && old.SourceIssue==task.SourceIssue && old.SourceRevision==task.SourceRevision { eligible[task.ID]=true }else if st.SourceChanged(task.ID,now){changed=true}
 		}
 		if !changed{return errNoChange}
 		return nil

@@ -59,6 +59,8 @@ type Checks interface {
 // ProgressChecksは信頼済みの検証手段から進捗の指紋を取得する。
 type ProgressChecks interface { Progress(context.Context, state.Task) (string, error) }
 
+type RevisionChecks interface { ReviewRevision(context.Context,state.Task)(string,error) }
+
 type Engine struct {
 	Store *state.Store
 	Worker Worker
@@ -157,6 +159,8 @@ func (e *Engine) run(ctx context.Context, task state.Task) error {
 
 // reviewは独立した判断を取得し、必要な検証を経てから次の状態へ遷移する。
 func (e *Engine) review(ctx context.Context, task state.Task) error {
+	var revisionErr error
+	if checks,ok:=e.Checks.(RevisionChecks);ok { task.ReviewCommit,revisionErr=checks.ReviewRevision(ctx,task) }
 	d, err := e.Supervisor.Review(ctx, task)
 	if err != nil { return e.failed(task, err, false) }
 	if err:=ctx.Err();err!=nil{return e.failed(task,err,false)}
@@ -172,11 +176,16 @@ func (e *Engine) review(ctx context.Context, task state.Task) error {
 	verified := false
 	if d.Action == Accept {
 		if err:=ctx.Err();err!=nil{return e.failed(task,err,false)}
-		verified, checkDetail, err = e.Checks.Verify(ctx, task)
+		if revisionErr!=nil {
+			checkDetail="review requires a clean task commit"
+		}else{
+			verified, checkDetail, err = e.Checks.Verify(ctx, task)
+		}
 		if err != nil { return e.failed(task, err, false) }
 	}
 	return e.resolve(task, func(t *state.Task) error {
 		if d.SessionID != "" { t.SupervisorSession = d.SessionID }
+		t.ReviewCommit = task.ReviewCommit
 		t.Decision = string(d.Action)
 		t.ReviewReason = d.Reason
 		t.WaitFor = ""

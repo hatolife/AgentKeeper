@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"sync"
 	"syscall"
+	"time"
 )
 
 type Store struct {
@@ -51,6 +52,7 @@ func (s *Store) Update(fn func(*State) error) error {
 	if err != nil { return err }
 	if err := fn(&st); err != nil { return err }
 	if err := st.Validate(); err != nil { return err }
+	st.invalidate(time.Now())
 	return s.write(st)
 }
 
@@ -67,6 +69,7 @@ func ReadSnapshot(dir string) (State, error) {
 	var st State
 	if err := json.Unmarshal(data, &st); err != nil { return State{}, err }
 	if err := st.Validate(); err != nil { return State{}, err }
+	st.invalidate(time.Now())
 	return st, nil
 }
 

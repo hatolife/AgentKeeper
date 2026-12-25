@@ -29,6 +29,7 @@ var ErrPaused = errors.New("controller paused")
 var ErrStaleOperation = errors.New("stale operation")
 
 type Task struct {
+	ReviewCommit string `json:"review_commit,omitempty"`
 	InputVersion string `json:"input_version,omitempty"`
 	Decision string `json:"decision,omitempty"`
 	WaitFor string `json:"wait_for,omitempty"`
@@ -170,6 +171,7 @@ func (s *State) ClaimWhere(now time.Time, allowed func(Task)bool) (Task,error) {
 		task.QueueSteps = 0
 	}
 	task.InputVersion = s.input(task)
+	task.ReviewCommit = ""
 	task.Decision = ""
 	task.OperationID = hex.EncodeToString(op[:])
 	if task.Status == Review || task.Status == Reconcile || task.Status == Blocked { task.Status = Reviewing } else { task.Status = Running }
@@ -183,8 +185,16 @@ func (s *State) ClaimWhere(now time.Time, allowed func(Task)bool) (Task,error) {
 func (s *State) Resolve(id, operation string, now time.Time, apply func(*Task) error) error {
 	task, ok := s.Tasks[id]
 	if !ok || operation == "" || task.OperationID != operation || (task.Status != Running && task.Status != Reviewing) { return ErrStaleOperation }
+	originalInput := task.InputVersion
 	if err := apply(&task); err != nil { return err }
 	if task.ID != id || task.Status == Running || task.Status == Reviewing { return fmt.Errorf("operation must resolve to an inactive state") }
+	if task.Status == Completed && originalInput != "" && originalInput != s.input(task) {
+		task.Status = Review
+		task.Decision = "invalidated"
+		task.VerifiedCommit = ""
+		task.SupervisorSession = ""
+		task.ReviewReason = "レビュー中に入力版が更新されました。"
+	}
 	task.OperationID = ""
 	task.UpdatedAt = now
 	previous := s.Tasks[id]
