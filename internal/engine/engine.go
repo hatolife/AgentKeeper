@@ -97,6 +97,7 @@ func (e *Engine) Step(ctx context.Context) (bool, error) {
 	if e.OnFinish != nil { defer e.OnFinish(task) }
 	// 操作確保後に停止指示が到着した場合は、外部処理を開始しない。
 	if err:=ctx.Err();err!=nil{return true,e.failed(task,errors.Join(ErrNotStarted,err),task.Status==state.Running)}
+	if task.WaitFor == "change" && task.UncertainOperation == "" { return true, e.probe(ctx, task) }
 	if task.Status == state.Reviewing { return true, e.review(ctx, task) }
 	return true, e.run(ctx, task)
 }
@@ -122,11 +123,12 @@ func (e *Engine) run(ctx context.Context, task state.Task) error {
 		}else if fingerprint != "" && fingerprint != t.ProgressFingerprint {
 			t.ProgressFingerprint = fingerprint
 			t.NoProgress = 0
-			t.Replans = 0
+			if t.VerificationFailures == 0 { t.Replans = 0 }
 		}else{ t.NoProgress++ }
 		if err == nil { t.MeasurementFailures = 0 }
 		if t.MeasurementFailures >= e.attempts() && (r.Outcome == Continue || r.Outcome == Retry) {
 			t.Status = state.Blocked
+			t.WaitFor = "change"
 			t.ReviewReason = t.LastError
 			t.RetryAt = e.now().Add(10*time.Minute)
 			return nil
@@ -175,6 +177,7 @@ func (e *Engine) review(ctx context.Context, task state.Task) error {
 	return e.resolve(task, func(t *state.Task) error {
 		if d.SessionID != "" { t.SupervisorSession = d.SessionID }
 		t.ReviewReason = d.Reason
+		t.WaitFor = ""
 		t.LastError = ""
 		t.Failures = 0
 		if reconciled { t.UncertainOperation = "" }
@@ -182,17 +185,14 @@ func (e *Engine) review(ctx context.Context, task state.Task) error {
 		case Proceed:
 			t.Status = state.Queued
 			t.Instruction = d.Instruction
-			if t.NoProgress >= e.attempts() {
-				t.Replans++
-				if t.Replans >= e.attempts() { t.Status = state.Blocked; t.RetryAt = e.now().Add(10*time.Minute); t.Replans = 0; t.SupervisorSession = "" }
-			}
+			if t.NoProgress >= e.attempts() || t.VerificationFailures > 0 { e.nextPlan(t) }
 		case Accept:
 			if checkDetail == state.Unavailable && !verified {
 				t.VerificationUnavailable++
 				t.Status = state.Review
 				t.RetryAt = e.now().Add(backoff(t.VerificationUnavailable))
 				t.ReviewReason = state.Unavailable
-				if t.VerificationUnavailable >= e.attempts() { t.Status = state.Blocked; t.RetryAt = e.now().Add(10*time.Minute) }
+				if t.VerificationUnavailable >= e.attempts() { t.Status = state.Blocked; t.WaitFor = "change"; t.RetryAt = e.now().Add(10*time.Minute) }
 				return nil
 			}
 			t.VerificationUnavailable = 0
@@ -202,8 +202,10 @@ func (e *Engine) review(ctx context.Context, task state.Task) error {
 			if t.Observe(state.ParseFinding(checkDetail)) { t.NoProgress = 0 }else{ t.NoProgress++ }
 			t.Status = state.Queued
 			t.Instruction = "完了条件の検証に失敗しました。原因を調査してください: " + checkDetail
-			if (t.Finding != nil && !*t.Finding.Retryable) || t.VerificationFailures >= e.attempts() || t.NoProgress >= e.attempts() { t.Status = state.Blocked; t.ReviewReason = "verification repeatedly failed: " + checkDetail; t.RetryAt = e.now().Add(10*time.Minute); t.SupervisorSession = "" }
+			if (t.Finding != nil && !*t.Finding.Retryable) || t.VerificationFailures >= e.attempts() || t.NoProgress >= e.attempts() { t.Status = state.Blocked; t.WaitFor = "change"; t.ReviewReason = "verification repeatedly failed: " + checkDetail; t.RetryAt = e.now().Add(10*time.Minute); t.SupervisorSession = "" }
+			if t.Status == state.Queued { e.nextPlan(t) }
 		case Defer:
+			if t.UncertainOperation == "" { t.WaitFor = "change" }
 			t.Status = state.Blocked
 			t.RetryAt = e.now().Add(10*time.Minute)
 		case AskHuman:

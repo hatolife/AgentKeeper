@@ -29,6 +29,7 @@ var ErrPaused = errors.New("controller paused")
 var ErrStaleOperation = errors.New("stale operation")
 
 type Task struct {
+	WaitFor string `json:"wait_for,omitempty"`
 	Finding *Finding `json:"finding,omitempty"`
 	Trends map[string]Trend `json:"trends,omitempty"`
 	MeasurementFailures int `json:"measurement_failures,omitempty"`
@@ -210,6 +211,7 @@ func (s *State) Requeue(id, instruction string, human bool, now time.Time) error
 	task.Status = Review
 	if task.UncertainOperation != "" { task.Status = Reconcile }
 	task.RetryAt = time.Time{}
+	task.WaitFor = ""
 	task.Failures = 0
 	task.Replans = 0
 	task.UpdatedAt = now
