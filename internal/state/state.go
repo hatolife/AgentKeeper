@@ -29,6 +29,10 @@ var ErrPaused = errors.New("controller paused")
 var ErrStaleOperation = errors.New("stale operation")
 
 type Task struct {
+	Finding *Finding `json:"finding,omitempty"`
+	Trends map[string]Trend `json:"trends,omitempty"`
+	MeasurementFailures int `json:"measurement_failures,omitempty"`
+	VerificationUnavailable int `json:"verification_unavailable,omitempty"`
 	ID string `json:"id"`
 	Title string `json:"title"`
 	Objective string `json:"objective"`

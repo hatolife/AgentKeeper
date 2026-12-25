@@ -110,17 +110,27 @@ func (e *Engine) run(ctx context.Context, task state.Task) error {
 	r, err := e.Worker.Run(ctx, task)
 	if err != nil { return e.failed(task, err, true) }
 	fingerprint := ""
-	if checks, ok := e.Checks.(ProgressChecks); ok { fingerprint, _ = checks.Progress(ctx, task) }
+	if checks, ok := e.Checks.(ProgressChecks); ok { fingerprint, err = checks.Progress(ctx, task) }
 	return e.resolve(task, func(t *state.Task) error {
 		if r.SessionID != "" { t.WorkerSession = r.SessionID }
 		t.LastReport = r.Report
 		t.LastError = ""
 		t.Failures = 0
-		if fingerprint != "" && fingerprint != t.ProgressFingerprint {
+		if err != nil {
+			t.MeasurementFailures++
+			t.LastError = "progress measurement unavailable"
+		}else if fingerprint != "" && fingerprint != t.ProgressFingerprint {
 			t.ProgressFingerprint = fingerprint
 			t.NoProgress = 0
 			t.Replans = 0
 		}else{ t.NoProgress++ }
+		if err == nil { t.MeasurementFailures = 0 }
+		if t.MeasurementFailures >= e.attempts() && (r.Outcome == Continue || r.Outcome == Retry) {
+			t.Status = state.Blocked
+			t.ReviewReason = t.LastError
+			t.RetryAt = e.now().Add(10*time.Minute)
+			return nil
+		}
 		switch r.Outcome {
 		case Continue:
 			t.Status = state.Queued
@@ -177,13 +187,22 @@ func (e *Engine) review(ctx context.Context, task state.Task) error {
 				if t.Replans >= e.attempts() { t.Status = state.Blocked; t.RetryAt = e.now().Add(10*time.Minute); t.Replans = 0; t.SupervisorSession = "" }
 			}
 		case Accept:
-			if verified { t.VerificationFailures = 0; t.Status = state.Completed; t.NoProgress = 0; return nil }
+			if checkDetail == state.Unavailable && !verified {
+				t.VerificationUnavailable++
+				t.Status = state.Review
+				t.RetryAt = e.now().Add(backoff(t.VerificationUnavailable))
+				t.ReviewReason = state.Unavailable
+				if t.VerificationUnavailable >= e.attempts() { t.Status = state.Blocked; t.RetryAt = e.now().Add(10*time.Minute) }
+				return nil
+			}
+			t.VerificationUnavailable = 0
+			if verified { t.Finding = nil; t.VerificationFailures = 0; t.Status = state.Completed; t.NoProgress = 0; return nil }
 			// 差分が変わっても独立検証の連続失敗を保持する。
 			t.VerificationFailures++
-			t.NoProgress++
+			if t.Observe(state.ParseFinding(checkDetail)) { t.NoProgress = 0 }else{ t.NoProgress++ }
 			t.Status = state.Queued
 			t.Instruction = "完了条件の検証に失敗しました。原因を調査してください: " + checkDetail
-			if t.VerificationFailures >= e.attempts() || t.NoProgress >= e.attempts() { t.Status = state.Blocked; t.ReviewReason = "verification repeatedly failed: " + checkDetail; t.RetryAt = e.now().Add(10*time.Minute); t.SupervisorSession = "" }
+			if (t.Finding != nil && !*t.Finding.Retryable) || t.VerificationFailures >= e.attempts() || t.NoProgress >= e.attempts() { t.Status = state.Blocked; t.ReviewReason = "verification repeatedly failed: " + checkDetail; t.RetryAt = e.now().Add(10*time.Minute); t.SupervisorSession = "" }
 		case Defer:
 			t.Status = state.Blocked
 			t.RetryAt = e.now().Add(10*time.Minute)

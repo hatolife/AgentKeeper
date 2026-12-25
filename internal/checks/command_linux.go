@@ -32,9 +32,20 @@ func (c Commands) Verify(ctx context.Context,t state.Task)(bool,string,error) {
 
 // VerifyRevisionは固定の検証プログラムに検証対象のコミットを渡す。
 func (c Commands) VerifyRevision(ctx context.Context,t state.Task,revision string)(bool,string,error) {
-	if c.VerifyCommand == "" { return false,"trusted verifier not configured",nil }
-	_, err := c.run(ctx,t,c.VerifyCommand,revision)
-	if err != nil { return false,"trusted verifier failed",nil }
+	if c.VerifyCommand == "" { return false,state.Unavailable,nil }
+	out, err := c.run(ctx,t,c.VerifyCommand,revision)
+	if ctx.Err()!=nil{return false,"",ctx.Err()}
+	detail:=strings.TrimSpace(string(out))
+	if strings.HasPrefix(detail,state.EvidencePrefix) {
+		f:=state.ParseFinding(detail)
+		if f==nil || err==nil{return false,state.Unavailable,nil}
+		data,_:=json.Marshal(f)
+		return false,state.EvidencePrefix+string(data),nil
+	}
+	if err != nil {
+		if exit,ok:=err.(*exec.ExitError);ok && exit.ExitCode()==1{return false,"trusted verifier failed",nil}
+		return false,state.Unavailable,nil
+	}
 	return true,"trusted verifier exited successfully",nil
 }
 
@@ -97,8 +108,11 @@ func (c Commands) run(ctx context.Context,t state.Task,path,revision string)([]b
 		return err
 	}
 	cmd.WaitDelay = 5*time.Second
-	if err := cmd.Run(); err != nil { return nil,err }
+	err = cmd.Run()
+	if ctx.Err()!=nil{return nil,ctx.Err()}
 	if out.truncated { return nil,fmt.Errorf("trusted command output exceeded limit") }
+	if exit,ok:=err.(*exec.ExitError);ok && exit.ExitCode()==1{return out.data,err}
+	if err!=nil{return nil,err}
 	return out.data,nil
 }
 
